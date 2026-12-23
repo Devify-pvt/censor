@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "checkJs": true
+  },
+  "include": ["../opencode.d.ts", "../types/**/*.d.ts", "*.js"]
+}
