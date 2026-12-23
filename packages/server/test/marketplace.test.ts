@@ -9,6 +9,7 @@ import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
 import { MarketplacePackageFile } from "@opencode/core/marketplace/package-file"
 import { MarketplaceSignature } from "@opencode/core/marketplace/signature"
 import { MarketplaceTrust } from "@opencode/core/marketplace/trust"
+import { Marketplace } from "@opencode/schema/marketplace"
 import { Context, Effect, Scope } from "effect"
 import { Base64 } from "effect/encoding"
 import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
@@ -104,13 +105,15 @@ interface Server {
   /** Where installed package files live (the overridden Global data directory). */
   readonly data: string
   /** Runs the startup recovery against this server's route context. */
-  readonly recover: () => Effect.Effect<void>
+  readonly recover: () => Effect.Effect<void, unknown>
 }
 
+// The route context satisfies the services a test body may use; Effect v4 keeps the requirement
+// union invariant, so the harness accepts the body as-is and the built context discharges it.
 const withServer = <A>(
   options: { readonly flag?: boolean; readonly password?: string },
-  body: (server: Server) => Effect.Effect<A>,
-) =>
+  body: (server: Server) => Effect.Effect<A, any, any>,
+): Effect.Effect<A, never, never> =>
   Effect.gen(function* () {
     const scope = yield* Scope.Scope
     const tmp = yield* tmpdirScoped()
@@ -153,7 +156,7 @@ const withServer = <A>(
         ],
       },
     )
-    return yield* body({
+    return yield* (body({
       handler,
       trust: Context.get(context, MarketplaceTrust.Service),
       installed: Context.get(context, MarketplaceInstalled.Service),
@@ -161,7 +164,7 @@ const withServer = <A>(
       directory,
       data,
       recover: () => recoverMarketplace(context, directory).pipe(Scope.provide(scope)),
-    })
+    }).pipe(Effect.provide(context), Effect.orDie) as unknown as Effect.Effect<A, never, never>)
   }).pipe(Effect.scoped)
 
 const call = (
@@ -464,3 +467,5 @@ describe("Marketplace API", () => {
       }),
     ))
 })
+
+

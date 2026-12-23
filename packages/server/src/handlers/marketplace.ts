@@ -240,28 +240,20 @@ export const makeMarketplace = Effect.gen(function* () {
       return yield* status(pluginID)
     })
 
+  // The catalog is a cache of the remote marketplace: refresh first (the TTL and a failed
+  // refresh both keep the cached copy), so the desktop is never served an empty first run.
+  const catalog = <A, E>(use: (registry: MarketplaceRegistry.Interface) => Effect.Effect<A, E>) =>
+    Effect.gen(function* () {
+      const registry = yield* MarketplaceRegistry.Service
+      yield* registry.refresh()
+      return yield* use(registry)
+    })
+
   return {
-    categories: () =>
-      guard(
-        Effect.gen(function* () {
-          const registry = yield* MarketplaceRegistry.Service
-          return yield* registry.categories()
-        }),
-      ),
-    search: (query: Marketplace.Query) =>
-      guard(
-        Effect.gen(function* () {
-          const registry = yield* MarketplaceRegistry.Service
-          return yield* registry.search(query)
-        }),
-      ),
+    categories: () => guard(catalog((registry) => registry.categories())),
+    search: (query: Marketplace.Query) => guard(catalog((registry) => registry.search(query))),
     details: (pluginID: Marketplace.ID) =>
-      guard(
-        Effect.gen(function* () {
-          const registry = yield* MarketplaceRegistry.Service
-          return (yield* registry.details(pluginID)) ?? null
-        }),
-      ),
+      guard(catalog((registry) => Effect.map(registry.details(pluginID), (entry) => entry ?? null))),
     installed: () =>
       guard(
         Effect.gen(function* () {
