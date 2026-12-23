@@ -1217,6 +1217,370 @@ pub fn experimental_mcp_client_token(
     call
 }
 
+/// `GET /api/experimental/marketplace/categories` (`categories`)
+pub fn experimental_server_marketplace_categories(
+    input: &ExperimentalServerMarketplaceCategoriesInput,
+) -> Call<ExperimentalServerMarketplaceCategoriesOutput> {
+    let mut call = Call::new(
+        "GET",
+        "/api/experimental/marketplace/categories".to_owned(),
+        Reply::Json,
+        200,
+        &[400, 401, 404, 503],
+    );
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/plugins` (`search`)
+pub fn experimental_server_marketplace_search(
+    input: &ExperimentalServerMarketplaceSearchInput,
+) -> Call<ExperimentalServerMarketplaceSearchOutput> {
+    let mut call =
+        Call::new("GET", "/api/experimental/marketplace/plugins".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    if let Some(value) = &input.query {
+        call.query("query", value);
+    }
+    if let Some(value) = &input.category {
+        call.query("category", value);
+    }
+    if let Some(value) = &input.limit {
+        call.query("limit", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/plugins/:pluginID` (`details`)
+pub fn experimental_server_marketplace_details(
+    input: &ExperimentalServerMarketplaceDetailsInput,
+) -> Call<ExperimentalServerMarketplaceDetailsOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.path = format!("/api/experimental/marketplace/plugins/{}", call.param(&input.plugin_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/installed` (`installed`)
+pub fn experimental_server_marketplace_installed(
+    input: &ExperimentalServerMarketplaceInstalledInput,
+) -> Call<ExperimentalServerMarketplaceInstalledOutput> {
+    let mut call =
+        Call::new("GET", "/api/experimental/marketplace/installed".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/installed/:pluginID` (`status`)
+pub fn experimental_server_marketplace_status(
+    input: &ExperimentalServerMarketplaceStatusInput,
+) -> Call<ExperimentalServerMarketplaceStatusOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/installed/{}", call.param(&input.plugin_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/installed/:pluginID/status` (`operation`)
+pub fn experimental_server_marketplace_operation(
+    input: &ExperimentalServerMarketplaceOperationInput,
+) -> Call<ExperimentalServerMarketplaceOperationOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/installed/{}/status", call.param(&input.plugin_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/install` (`install`)
+pub fn experimental_server_marketplace_install(
+    input: &ExperimentalServerMarketplaceInstallInput,
+) -> Call<ExperimentalServerMarketplaceInstallOutput> {
+    let mut call = Call::new(
+        "POST",
+        "/api/experimental/marketplace/install".to_owned(),
+        Reply::Data,
+        200,
+        &[400, 401, 403, 404, 409, 503],
+    );
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("manifest", &input.manifest);
+    call.field("files", &input.files);
+    if let Some(value) = &input.checksums {
+        call.field("checksums", value);
+    }
+    if let Some(value) = &input.signature {
+        call.field("signature", value);
+    }
+    call.field("consent", &input.consent);
+    if let Some(value) = &input.confirm_publisher {
+        call.field("confirmPublisher", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/installed/:pluginID/update` (`update`)
+pub fn experimental_server_marketplace_update(
+    input: &ExperimentalServerMarketplaceUpdateInput,
+) -> Call<ExperimentalServerMarketplaceUpdateOutput> {
+    let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/installed/{}/update", call.param(&input.plugin_id));
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("manifest", &input.manifest);
+    call.field("files", &input.files);
+    if let Some(value) = &input.checksums {
+        call.field("checksums", value);
+    }
+    if let Some(value) = &input.signature {
+        call.field("signature", value);
+    }
+    call.field("consent", &input.consent);
+    if let Some(value) = &input.confirm_publisher {
+        call.field("confirmPublisher", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/installed/:pluginID/enable` (`enable`)
+pub fn experimental_server_marketplace_enable(
+    input: &ExperimentalServerMarketplaceEnableInput,
+) -> Call<ExperimentalServerMarketplaceEnableOutput> {
+    let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/installed/{}/enable", call.param(&input.plugin_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/installed/:pluginID/disable` (`disable`)
+pub fn experimental_server_marketplace_disable(
+    input: &ExperimentalServerMarketplaceDisableInput,
+) -> Call<ExperimentalServerMarketplaceDisableOutput> {
+    let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/installed/{}/disable", call.param(&input.plugin_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `DELETE /api/experimental/marketplace/installed/:pluginID` (`uninstall`)
+pub fn experimental_server_marketplace_uninstall(input: &ExperimentalServerMarketplaceUninstallInput) -> Call<()> {
+    let mut call = Call::new("DELETE", String::new(), Reply::Empty, 204, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/installed/{}", call.param(&input.plugin_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    if let Some(value) = &input.credentials {
+        call.query("credentials", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/installed/:pluginID/permissions` (`permissionGrant`)
+pub fn experimental_server_marketplace_permission_grant(
+    input: &ExperimentalServerMarketplacePermissionGrantInput,
+) -> Call<ExperimentalServerMarketplacePermissionGrantOutput> {
+    let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/installed/{}/permissions", call.param(&input.plugin_id));
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("permission", &input.permission);
+    call
+}
+
+/// `DELETE /api/experimental/marketplace/installed/:pluginID/permissions/:permission` (`permissionRevoke`)
+pub fn experimental_server_marketplace_permission_revoke(
+    input: &ExperimentalServerMarketplacePermissionRevokeInput,
+) -> Call<ExperimentalServerMarketplacePermissionRevokeOutput> {
+    let mut call = Call::new("DELETE", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!(
+        "/api/experimental/marketplace/installed/{}/permissions/{}",
+        call.param(&input.plugin_id),
+        call.param(&input.permission)
+    );
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/publishers` (`publishers`)
+pub fn experimental_server_marketplace_publishers(
+    input: &ExperimentalServerMarketplacePublishersInput,
+) -> Call<ExperimentalServerMarketplacePublishersOutput> {
+    let mut call = Call::new(
+        "GET",
+        "/api/experimental/marketplace/publishers".to_owned(),
+        Reply::Json,
+        200,
+        &[400, 401, 404, 503],
+    );
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/publishers` (`publisherTrust`)
+pub fn experimental_server_marketplace_publisher_trust(
+    input: &ExperimentalServerMarketplacePublisherTrustInput,
+) -> Call<ExperimentalServerMarketplacePublisherTrustOutput> {
+    let mut call = Call::new(
+        "POST",
+        "/api/experimental/marketplace/publishers".to_owned(),
+        Reply::Json,
+        200,
+        &[400, 401, 403, 404, 503],
+    );
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("publisherID", &input.publisher_id);
+    call.field("publisherName", &input.publisher_name);
+    call.field("keyID", &input.key_id);
+    call.field("publicKey", &input.public_key);
+    if let Some(value) = &input.restore {
+        call.field("restore", value);
+    }
+    call
+}
+
+/// `DELETE /api/experimental/marketplace/publishers/:keyID` (`publisherRevoke`)
+pub fn experimental_server_marketplace_publisher_revoke(
+    input: &ExperimentalServerMarketplacePublisherRevokeInput,
+) -> Call<()> {
+    let mut call = Call::new("DELETE", String::new(), Reply::Empty, 204, &[400, 401, 403, 404, 503]);
+    call.path = format!("/api/experimental/marketplace/publishers/{}", call.param(&input.key_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/plugins/:pluginID/packages` (`packages`)
+pub fn experimental_server_marketplace_packages(
+    input: &ExperimentalServerMarketplacePackagesInput,
+) -> Call<ExperimentalServerMarketplacePackagesOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.path = format!("/api/experimental/marketplace/plugins/{}/packages", call.param(&input.plugin_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/packages/:hash` (`package`)
+pub fn experimental_server_marketplace_package(
+    input: &ExperimentalServerMarketplacePackageInput,
+) -> Call<ExperimentalServerMarketplacePackageOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.path = format!("/api/experimental/marketplace/packages/{}", call.param(&input.hash));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/marketplace/packages/:hash/download` (`packageDownload`)
+pub fn experimental_server_marketplace_package_download(
+    input: &ExperimentalServerMarketplacePackageDownloadInput,
+) -> Call<ExperimentalServerMarketplacePackageDownloadOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Data, 200, &[400, 401, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/packages/{}/download", call.param(&input.hash));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/packages` (`packagePublish`)
+pub fn experimental_server_marketplace_package_publish(
+    input: &ExperimentalServerMarketplacePackagePublishInput,
+) -> Call<ExperimentalServerMarketplacePackagePublishOutput> {
+    let mut call = Call::new(
+        "POST",
+        "/api/experimental/marketplace/packages".to_owned(),
+        Reply::Json,
+        200,
+        &[400, 401, 403, 404, 409, 503],
+    );
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("package", &input.package);
+    if let Some(value) = &input.channel {
+        call.field("channel", value);
+    }
+    if let Some(value) = &input.notes {
+        call.field("notes", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/packages/:hash/install` (`packageInstall`)
+pub fn experimental_server_marketplace_package_install(
+    input: &ExperimentalServerMarketplacePackageInstallInput,
+) -> Call<ExperimentalServerMarketplacePackageInstallOutput> {
+    let mut call = Call::new("POST", String::new(), Reply::Data, 200, &[400, 401, 403, 404, 409, 503]);
+    call.path = format!("/api/experimental/marketplace/packages/{}/install", call.param(&input.hash));
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("consent", &input.consent);
+    if let Some(value) = &input.confirm_publisher {
+        call.field("confirmPublisher", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/packages/:hash/withdraw` (`packageWithdraw`)
+pub fn experimental_server_marketplace_package_withdraw(
+    input: &ExperimentalServerMarketplacePackageWithdrawInput,
+) -> Call<()> {
+    let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404, 503]);
+    call.path = format!("/api/experimental/marketplace/packages/{}/withdraw", call.param(&input.hash));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/marketplace/packages/:hash/revoke` (`packageRevoke`)
+pub fn experimental_server_marketplace_package_revoke(
+    input: &ExperimentalServerMarketplacePackageRevokeInput,
+) -> Call<()> {
+    let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404, 503]);
+    call.path = format!("/api/experimental/marketplace/packages/{}/revoke", call.param(&input.hash));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
 /// `GET /api/credential` (`list`)
 pub fn credential_list() -> Call<CredentialListOutput> {
     Call::new("GET", "/api/credential".to_owned(), Reply::Data, 200, &[400, 401])
@@ -3230,6 +3594,188 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 location: field(input, "location")?,
                 name: field(input, "name")?,
                 x_opencode_ticket: field(input, "x-opencode-ticket")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.categories" => Some((|| {
+            Ok(experimental_server_marketplace_categories(&ExperimentalServerMarketplaceCategoriesInput {
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.search" => Some((|| {
+            Ok(experimental_server_marketplace_search(&ExperimentalServerMarketplaceSearchInput {
+                location: field(input, "location")?,
+                query: field(input, "query")?,
+                category: field(input, "category")?,
+                limit: field(input, "limit")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.details" => Some((|| {
+            Ok(experimental_server_marketplace_details(&ExperimentalServerMarketplaceDetailsInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.installed" => Some((|| {
+            Ok(experimental_server_marketplace_installed(&ExperimentalServerMarketplaceInstalledInput {
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.status" => Some((|| {
+            Ok(experimental_server_marketplace_status(&ExperimentalServerMarketplaceStatusInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.operation" => Some((|| {
+            Ok(experimental_server_marketplace_operation(&ExperimentalServerMarketplaceOperationInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.install" => Some((|| {
+            Ok(experimental_server_marketplace_install(&ExperimentalServerMarketplaceInstallInput {
+                location: field(input, "location")?,
+                manifest: field(input, "manifest")?,
+                files: field(input, "files")?,
+                checksums: field(input, "checksums")?,
+                signature: field(input, "signature")?,
+                consent: field(input, "consent")?,
+                confirm_publisher: field(input, "confirmPublisher")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.update" => Some((|| {
+            Ok(experimental_server_marketplace_update(&ExperimentalServerMarketplaceUpdateInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+                manifest: field(input, "manifest")?,
+                files: field(input, "files")?,
+                checksums: field(input, "checksums")?,
+                signature: field(input, "signature")?,
+                consent: field(input, "consent")?,
+                confirm_publisher: field(input, "confirmPublisher")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.enable" => Some((|| {
+            Ok(experimental_server_marketplace_enable(&ExperimentalServerMarketplaceEnableInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.disable" => Some((|| {
+            Ok(experimental_server_marketplace_disable(&ExperimentalServerMarketplaceDisableInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.uninstall" => Some((|| {
+            Ok(experimental_server_marketplace_uninstall(&ExperimentalServerMarketplaceUninstallInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+                credentials: field(input, "credentials")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.permissionGrant" => Some((|| {
+            Ok(experimental_server_marketplace_permission_grant(&ExperimentalServerMarketplacePermissionGrantInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+                permission: field(input, "permission")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.permissionRevoke" => Some((|| {
+            Ok(experimental_server_marketplace_permission_revoke(&ExperimentalServerMarketplacePermissionRevokeInput {
+                plugin_id: field(input, "pluginID")?,
+                permission: field(input, "permission")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.publishers" => Some((|| {
+            Ok(experimental_server_marketplace_publishers(&ExperimentalServerMarketplacePublishersInput {
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.publisherTrust" => Some((|| {
+            Ok(experimental_server_marketplace_publisher_trust(&ExperimentalServerMarketplacePublisherTrustInput {
+                location: field(input, "location")?,
+                publisher_id: field(input, "publisherID")?,
+                publisher_name: field(input, "publisherName")?,
+                key_id: field(input, "keyID")?,
+                public_key: field(input, "publicKey")?,
+                restore: field(input, "restore")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.publisherRevoke" => Some((|| {
+            Ok(experimental_server_marketplace_publisher_revoke(&ExperimentalServerMarketplacePublisherRevokeInput {
+                key_id: field(input, "keyID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.packages" => Some((|| {
+            Ok(experimental_server_marketplace_packages(&ExperimentalServerMarketplacePackagesInput {
+                plugin_id: field(input, "pluginID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.package" => Some((|| {
+            Ok(experimental_server_marketplace_package(&ExperimentalServerMarketplacePackageInput {
+                hash: field(input, "hash")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.packageDownload" => Some((|| {
+            Ok(experimental_server_marketplace_package_download(&ExperimentalServerMarketplacePackageDownloadInput {
+                hash: field(input, "hash")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.packagePublish" => Some((|| {
+            Ok(experimental_server_marketplace_package_publish(&ExperimentalServerMarketplacePackagePublishInput {
+                location: field(input, "location")?,
+                package: field(input, "package")?,
+                channel: field(input, "channel")?,
+                notes: field(input, "notes")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.packageInstall" => Some((|| {
+            Ok(experimental_server_marketplace_package_install(&ExperimentalServerMarketplacePackageInstallInput {
+                hash: field(input, "hash")?,
+                location: field(input, "location")?,
+                consent: field(input, "consent")?,
+                confirm_publisher: field(input, "confirmPublisher")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.packageWithdraw" => Some((|| {
+            Ok(experimental_server_marketplace_package_withdraw(&ExperimentalServerMarketplacePackageWithdrawInput {
+                hash: field(input, "hash")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.server.marketplace.packageRevoke" => Some((|| {
+            Ok(experimental_server_marketplace_package_revoke(&ExperimentalServerMarketplacePackageRevokeInput {
+                hash: field(input, "hash")?,
+                location: field(input, "location")?,
             })
             .cast())
         })()),

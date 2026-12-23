@@ -1,9 +1,7 @@
 // The Plugins entry in the left sidebar (`sidebar.section`) and the Plugins dialog it opens:
-// Marketplace and Installed tabs over the server's marketplace API. Installed shows the real
-// lifecycle state the server reports (Installed, Enabled, Active, Failed, Updating, Uninstalling)
-// and lets the user enable, disable and uninstall. Marketplace browses the catalog and shows a
-// plugin's details; installing needs a signed package source, which the server does not offer yet,
-// so the view says so instead of pretending.
+// Marketplace, Installed and Publishers tabs over the server's marketplace API. Every state
+// shown comes from the server: a plugin is only Active when its runtime actually initialized,
+// and a publisher is only Verified when the catalog says so.
 
 const plugin = require("@opencode/plugin");
 
@@ -25,10 +23,11 @@ module.exports = plugin.defineWindow((ctx) => {
     let catalogGeneration = 0;
 
     const state = {
-        tab: "installed", // "marketplace" | "installed"
+        tab: "installed", // "marketplace" | "installed" | "publishers"
         installed: { status: "idle", items: [], error: null },
         catalog: { status: "idle", items: [], categories: [], error: null },
         packages: { status: "idle", items: [], error: null },
+        publishers: { status: "idle", items: [], error: null },
         query: "",
         category: null,
         details: null,
@@ -102,6 +101,23 @@ module.exports = plugin.defineWindow((ctx) => {
         });
     }
 
+    function refreshPublishers() {
+        state.publishers.status = "loading";
+        state.publishers.error = null;
+        fire();
+        task.spawn(async () => {
+            try {
+                const items = await request("GET", "/api/experimental/marketplace/publishers");
+                state.publishers.items = Array.isArray(items) ? items : [];
+                state.publishers.status = "ready";
+            } catch (error) {
+                state.publishers.status = "failed";
+                state.publishers.error = message(error);
+            }
+            fire();
+        });
+    }
+
     function loadDetails(id) {
         state.detailsStatus = "loading";
         state.details = null;
@@ -133,23 +149,37 @@ module.exports = plugin.defineWindow((ctx) => {
         });
     }
 
+    function clearDetails() {
+        state.details = null;
+        state.detailsStatus = "idle";
+        state.packages = { status: "idle", items: [], error: null };
+        fire();
+    }
+
+    const installedOf = (id) => state.installed.items.find((item) => item.plugin && item.plugin.id === id);
+
     // Installs one published version. An unknown publisher key is a two-step decision: the
     // server answers ConfirmationRequired with its fingerprint, and only an explicit second
     // confirmation retries with confirmPublisher. Revoked keys never reach that retry.
     async function installPackage(entry) {
         const pkg = entry.package || {};
         const publisher = pkg.publisher || {};
+        const current = installedOf(pkg.pluginID);
+        const granted = (current && current.plugin && current.plugin.permissions) || [];
+        const added = (pkg.permissions || []).filter((permission) => !granted.includes(permission));
         const accepted = await Dialog.ConfirmAsync({
             title: I18n.T("confirm.install.title"),
             body: I18n.T("confirm.install.body", {
-                publisher: publisher.name || publisher.id || "",
+                publisher: `${publisher.name || publisher.id || ""} (${publisher.id || ""})`,
                 version: String(pkg.version || ""),
+                keyID: String(pkg.keyID || ""),
                 permissions:
                     pkg.permissions && pkg.permissions.length > 0
                         ? I18n.List(pkg.permissions.map(String))
                         : I18n.T("permissions.none"),
+                added: added.length > 0 ? I18n.List(added.map(String)) : I18n.T("permissions.none"),
             }),
-            confirmLabel: I18n.T("action.install"),
+            confirmLabel: current ? I18n.T("action.update") : I18n.T("action.install"),
         });
         if (!accepted) return;
 
@@ -186,8 +216,53 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             state.action = { status: "idle", id: null, error: null };
             refreshInstalled();
+            refreshPublishers();
         } catch (error) {
             state.action = { status: "failed", id: pkg.hash, error: message(error) };
+        }
+        fire();
+    }
+
+    async function revokePublisher(keyID, publisher) {
+        const confirmed = await Dialog.ConfirmAsync({
+            title: I18n.T("confirm.revoke.title"),
+            body: I18n.T("confirm.revoke.body", { publisher }),
+            confirmLabel: I18n.T("action.revoke"),
+            destructive: true,
+        });
+        if (!confirmed) return;
+        state.action = { status: "running", id: keyID, error: null };
+        fire();
+        try {
+            await request("DELETE", `/api/experimental/marketplace/publishers/${encodeURIComponent(keyID)}`);
+            state.action = { status: "idle", id: null, error: null };
+            refreshPublishers();
+            refreshInstalled();
+        } catch (error) {
+            state.action = { status: "failed", id: keyID, error: message(error) };
+        }
+        fire();
+    }
+
+    async function revokePermission(id, permission) {
+        const confirmed = await Dialog.ConfirmAsync({
+            title: I18n.T("confirm.permission.title"),
+            body: I18n.T("confirm.permission.body", { permission }),
+            confirmLabel: I18n.T("action.revoke"),
+            destructive: true,
+        });
+        if (!confirmed) return;
+        state.action = { status: "running", id, error: null };
+        fire();
+        try {
+            await request(
+                "DELETE",
+                `/api/experimental/marketplace/installed/${encodeURIComponent(id)}/permissions/${encodeURIComponent(permission)}`,
+            );
+            state.action = { status: "idle", id: null, error: null };
+            refreshInstalled();
+        } catch (error) {
+            state.action = { status: "failed", id, error: message(error) };
         }
         fire();
     }
@@ -221,23 +296,17 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function setTab(tab) {
-        if ((tab !== "marketplace" && tab !== "installed") || state.tab === tab) return;
+        if (!["marketplace", "installed", "publishers"].includes(tab) || state.tab === tab) return;
         state.tab = tab;
         fire();
         if (tab === "installed") refreshInstalled();
         if (tab === "marketplace") refreshCatalog();
+        if (tab === "publishers") refreshPublishers();
     }
 
     function setCategory(category) {
         state.category = state.category === category ? null : category;
         refreshCatalog();
-    }
-
-    function clearDetails() {
-        state.details = null;
-        state.detailsStatus = "idle";
-        state.packages = { status: "idle", items: [], error: null };
-        fire();
     }
 
     function clearSearch() {
@@ -256,8 +325,10 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function open() {
         Dialog.Open("plugins");
-        if (state.tab === "installed" && state.installed.status === "idle") refreshInstalled();
-        if (state.tab === "marketplace" && state.catalog.status === "idle") refreshCatalog();
+        // The installed list is the source of truth for actions on every tab, so it is always fresh.
+        refreshInstalled();
+        if (state.tab === "marketplace") refreshCatalog();
+        if (state.tab === "publishers") refreshPublishers();
     }
 
     const env = {
@@ -268,13 +339,17 @@ module.exports = plugin.defineWindow((ctx) => {
         open,
         refreshInstalled,
         refreshCatalog,
+        refreshPublishers,
         loadDetails,
         clearDetails,
         installPackage,
+        revokePublisher,
+        revokePermission,
         act,
         setTab,
         setCategory,
         clearSearch,
+        installedOf,
         version: () => changed.Version(),
     };
 
@@ -293,7 +368,7 @@ module.exports = plugin.defineWindow((ctx) => {
         title: I18n.T("title"),
         size: "large",
         render: (v) => {
-            const version = `${changed.Version()}|${state.tab}|${state.installed.status}|${state.installed.items.length}|${state.catalog.status}|${state.catalog.items.length}|${state.detailsStatus}|${Theme.Current().id}|${I18n.Locale().id}`;
+            const version = `${changed.Version()}|${state.tab}|${state.installed.status}|${state.installed.items.length}|${state.catalog.status}|${state.catalog.items.length}|${state.packages.status}|${state.packages.items.length}|${state.publishers.status}|${state.publishers.items.length}|${state.detailsStatus}|${Theme.Current().id}|${I18n.Locale().id}`;
             return v.Memo("plugins-dialog", version, () => getView().render(env, v));
         },
     });

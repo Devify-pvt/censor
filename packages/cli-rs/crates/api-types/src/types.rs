@@ -8159,6 +8159,517 @@ pub struct ExperimentalMcpClientTokenOutput {
     pub data: PtyTicketConnectToken,
 }
 
+/// Input of `Client::experimental_server_marketplace_categories`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceCategoriesInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+string_type!(MarketplaceCategoryID, "`Marketplace.CategoryID`");
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceCategory {
+    pub id: MarketplaceCategoryID,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub order: i64,
+}
+
+/// Output of `Client::experimental_server_marketplace_categories`.
+pub type ExperimentalServerMarketplaceCategoriesOutput = Vec<MarketplaceCategory>;
+
+/// Input of `Client::experimental_server_marketplace_search`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceSearchInput {
+    pub location: Option<LocationQueryInput>,
+    pub query: Option<String>,
+    pub category: Option<MarketplaceCategoryID>,
+    pub limit: Option<i64>,
+}
+
+string_type!(MarketplaceID, "`Marketplace.ID`");
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplacePublisher {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified: Option<bool>,
+}
+
+string_type!(MarketplaceVersion, "`Marketplace.Version`");
+
+literal_enum! {
+/// `Marketplace.Platform`
+MarketplacePlatform {
+    Windows => "windows",
+    Macos => "macos",
+    Linux => "linux",
+    Wasm => "wasm",
+}
+}
+
+literal_enum! {
+/// `Marketplace.Permission`
+MarketplacePermission {
+    McpConnect => "mcp.connect",
+    SkillsUse => "skills.use",
+    AgentsUse => "agents.use",
+    RulesUse => "rules.use",
+    HooksUse => "hooks.use",
+    SecretsUse => "secrets.use",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceVersionInfo {
+    pub version: MarketplaceVersion,
+    #[serde(rename = "minCensorVersion")]
+    pub min_censor_version: MarketplaceVersion,
+    pub platforms: Vec<MarketplacePlatform>,
+    pub permissions: Vec<MarketplacePermission>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checksum: Option<String>,
+    #[serde(rename = "downloadUrl", default, skip_serializing_if = "Option::is_none")]
+    pub download_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changelog: Option<String>,
+    #[serde(rename = "publishedAt", default, skip_serializing_if = "Option::is_none")]
+    pub published_at: Option<SessionMessageShellExit>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceSummary {
+    pub id: MarketplaceID,
+    pub name: String,
+    pub description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
+    pub category: MarketplaceCategoryID,
+    pub publisher: MarketplacePublisher,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub featured: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating: Option<SessionMessageShellExit>,
+    pub latest: MarketplaceVersionInfo,
+}
+
+/// Output of `Client::experimental_server_marketplace_search`.
+pub type ExperimentalServerMarketplaceSearchOutput = Vec<MarketplaceSummary>;
+
+/// Input of `Client::experimental_server_marketplace_details`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceDetailsInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceDocumentation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub readme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changelog: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceDetails {
+    pub plugin: MarketplaceSummary,
+    pub versions: Vec<MarketplaceVersionInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub documentation: Option<MarketplaceDocumentation>,
+}
+
+/// Output of `Client::experimental_server_marketplace_details`.
+pub type ExperimentalServerMarketplaceDetailsOutput = Option<MarketplaceDetails>;
+
+/// Input of `Client::experimental_server_marketplace_installed`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceInstalledInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+/// `Marketplace.State`
+MarketplaceState {
+    Enabled => "enabled",
+    Disabled => "disabled",
+    Failed => "failed",
+    Uninstalling => "uninstalling",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarketplaceInstalled {
+    pub id: MarketplaceID,
+    pub version: MarketplaceVersion,
+    pub name: String,
+    pub publisher: MarketplacePublisher,
+    pub state: MarketplaceState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active: Option<bool>,
+    pub permissions: Vec<MarketplacePermission>,
+    #[serde(rename = "timeInstalled")]
+    pub time_installed: SessionMessageShellExit,
+    #[serde(rename = "timeUpdated")]
+    pub time_updated: SessionMessageShellExit,
+}
+
+literal_enum! {
+/// `Marketplace.Lifecycle`
+MarketplaceLifecycle {
+    Installed => "Installed",
+    Enabled => "Enabled",
+    Active => "Active",
+    Failed => "Failed",
+    Updating => "Updating",
+    Uninstalling => "Uninstalling",
+}
+}
+
+literal_enum! {
+MarketplaceOperationCredentials {
+    Keep => "keep",
+    Remove => "remove",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceOperation {
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<MarketplaceVersion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<MarketplaceVersion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credentials: Option<MarketplaceOperationCredentials>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarketplaceStatus {
+    pub plugin: MarketplaceInstalled,
+    pub lifecycle: MarketplaceLifecycle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<MarketplaceOperation>,
+}
+
+/// Output of `Client::experimental_server_marketplace_installed`.
+pub type ExperimentalServerMarketplaceInstalledOutput = Vec<MarketplaceStatus>;
+
+/// Input of `Client::experimental_server_marketplace_status`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceStatusInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Output of `Client::experimental_server_marketplace_status`.
+pub type ExperimentalServerMarketplaceStatusOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_operation`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceOperationInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentalServerMarketplaceOperationOutput {
+    pub lifecycle: MarketplaceLifecycle,
+    #[serde(default, deserialize_with = "crate::de::double_option", skip_serializing_if = "Option::is_none")]
+    pub operation: Option<Option<MarketplaceOperation>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceSignature {
+    pub publisher: String,
+    #[serde(rename = "keyID")]
+    pub key_id: String,
+    #[serde(rename = "publicKey", default, skip_serializing_if = "Option::is_none")]
+    pub public_key: Option<String>,
+    pub signature: String,
+}
+
+/// Input of `Client::experimental_server_marketplace_install`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceInstallInput {
+    pub location: Option<LocationQueryInput>,
+    pub manifest: serde_json::Value,
+    pub files: IndexMap<String, String>,
+    pub checksums: Option<Option<IndexMap<String, String>>>,
+    pub signature: Option<Option<MarketplaceSignature>>,
+    pub consent: bool,
+    pub confirm_publisher: Option<Option<bool>>,
+}
+
+/// Output of `Client::experimental_server_marketplace_install`.
+pub type ExperimentalServerMarketplaceInstallOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_update`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceUpdateInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+    pub manifest: serde_json::Value,
+    pub files: IndexMap<String, String>,
+    pub checksums: Option<Option<IndexMap<String, String>>>,
+    pub signature: Option<Option<MarketplaceSignature>>,
+    pub consent: bool,
+    pub confirm_publisher: Option<Option<bool>>,
+}
+
+/// Output of `Client::experimental_server_marketplace_update`.
+pub type ExperimentalServerMarketplaceUpdateOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_enable`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceEnableInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Output of `Client::experimental_server_marketplace_enable`.
+pub type ExperimentalServerMarketplaceEnableOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_disable`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceDisableInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Output of `Client::experimental_server_marketplace_disable`.
+pub type ExperimentalServerMarketplaceDisableOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_uninstall`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplaceUninstallInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+    pub credentials: Option<MarketplaceOperationCredentials>,
+}
+
+/// Input of `Client::experimental_server_marketplace_permission_grant`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExperimentalServerMarketplacePermissionGrantInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+    pub permission: MarketplacePermission,
+}
+
+/// Output of `Client::experimental_server_marketplace_permission_grant`.
+pub type ExperimentalServerMarketplacePermissionGrantOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_permission_revoke`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExperimentalServerMarketplacePermissionRevokeInput {
+    pub plugin_id: MarketplaceID,
+    pub permission: MarketplacePermission,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Output of `Client::experimental_server_marketplace_permission_revoke`.
+pub type ExperimentalServerMarketplacePermissionRevokeOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_publishers`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePublishersInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+MarketplaceTrustKeyStatus {
+    Trusted => "trusted",
+    Revoked => "revoked",
+}
+}
+
+literal_enum! {
+MarketplaceTrustKeySource {
+    User => "user",
+    Marketplace => "marketplace",
+    Admin => "admin",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarketplaceTrustKey {
+    #[serde(rename = "publisherID")]
+    pub publisher_id: String,
+    #[serde(rename = "publisherName")]
+    pub publisher_name: String,
+    #[serde(rename = "keyID")]
+    pub key_id: String,
+    #[serde(rename = "publicKey")]
+    pub public_key: String,
+    pub fingerprint: String,
+    pub status: MarketplaceTrustKeyStatus,
+    pub source: MarketplaceTrustKeySource,
+    #[serde(rename = "timeCreated")]
+    pub time_created: SessionMessageShellExit,
+    #[serde(rename = "timeRevoked", default, skip_serializing_if = "Option::is_none")]
+    pub time_revoked: Option<SessionMessageShellExit>,
+    #[serde(rename = "timeUpdated")]
+    pub time_updated: SessionMessageShellExit,
+}
+
+/// Output of `Client::experimental_server_marketplace_publishers`.
+pub type ExperimentalServerMarketplacePublishersOutput = Vec<MarketplaceTrustKey>;
+
+/// Input of `Client::experimental_server_marketplace_publisher_trust`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePublisherTrustInput {
+    pub location: Option<LocationQueryInput>,
+    pub publisher_id: String,
+    pub publisher_name: String,
+    pub key_id: String,
+    pub public_key: String,
+    pub restore: Option<bool>,
+}
+
+/// Output of `Client::experimental_server_marketplace_publisher_trust`.
+pub type ExperimentalServerMarketplacePublisherTrustOutput = MarketplaceTrustKey;
+
+/// Input of `Client::experimental_server_marketplace_publisher_revoke`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePublisherRevokeInput {
+    pub key_id: String,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Input of `Client::experimental_server_marketplace_packages`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePackagesInput {
+    pub plugin_id: MarketplaceID,
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+MarketplacePackageChannel {
+    Stable => "stable",
+    Beta => "beta",
+    Dev => "dev",
+}
+}
+
+literal_enum! {
+MarketplacePackageStatus {
+    Published => "published",
+    Withdrawn => "withdrawn",
+    Revoked => "revoked",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarketplacePackage {
+    pub hash: String,
+    #[serde(rename = "pluginID")]
+    pub plugin_id: MarketplaceID,
+    pub version: MarketplaceVersion,
+    pub publisher: MarketplacePublisher,
+    #[serde(rename = "keyID")]
+    pub key_id: String,
+    pub size: i64,
+    pub channel: MarketplacePackageChannel,
+    pub status: MarketplacePackageStatus,
+    pub permissions: Vec<MarketplacePermission>,
+    #[serde(rename = "minCensorVersion")]
+    pub min_censor_version: MarketplaceVersion,
+    pub platforms: Vec<MarketplacePlatform>,
+    #[serde(rename = "timePublished")]
+    pub time_published: SessionMessageShellExit,
+    #[serde(rename = "timeWithdrawn", default, skip_serializing_if = "Option::is_none")]
+    pub time_withdrawn: Option<SessionMessageShellExit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarketplacePackageAvailability {
+    pub package: MarketplacePackage,
+    pub compatible: bool,
+    pub reasons: Vec<String>,
+    #[serde(rename = "downloadURL")]
+    pub download_url: String,
+}
+
+/// Output of `Client::experimental_server_marketplace_packages`.
+pub type ExperimentalServerMarketplacePackagesOutput = Vec<MarketplacePackageAvailability>;
+
+string_type!(MarketplacePackageHash, "`Marketplace.PackageHash`");
+
+/// Input of `Client::experimental_server_marketplace_package`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePackageInput {
+    pub hash: MarketplacePackageHash,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Output of `Client::experimental_server_marketplace_package`.
+pub type ExperimentalServerMarketplacePackageOutput = MarketplacePackageAvailability;
+
+/// Input of `Client::experimental_server_marketplace_package_download`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePackageDownloadInput {
+    pub hash: MarketplacePackageHash,
+    pub location: Option<LocationQueryInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplacePackageDownload {
+    pub package: String,
+    pub checksum: String,
+    pub size: i64,
+}
+
+/// Output of `Client::experimental_server_marketplace_package_download`.
+pub type ExperimentalServerMarketplacePackageDownloadOutput = MarketplacePackageDownload;
+
+/// Input of `Client::experimental_server_marketplace_package_publish`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePackagePublishInput {
+    pub location: Option<LocationQueryInput>,
+    pub package: String,
+    pub channel: Option<MarketplacePackageChannel>,
+    pub notes: Option<String>,
+}
+
+/// Output of `Client::experimental_server_marketplace_package_publish`.
+pub type ExperimentalServerMarketplacePackagePublishOutput = MarketplacePackage;
+
+/// Input of `Client::experimental_server_marketplace_package_install`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePackageInstallInput {
+    pub hash: MarketplacePackageHash,
+    pub location: Option<LocationQueryInput>,
+    pub consent: bool,
+    pub confirm_publisher: Option<bool>,
+}
+
+/// Output of `Client::experimental_server_marketplace_package_install`.
+pub type ExperimentalServerMarketplacePackageInstallOutput = MarketplaceStatus;
+
+/// Input of `Client::experimental_server_marketplace_package_withdraw`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePackageWithdrawInput {
+    pub hash: MarketplacePackageHash,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Input of `Client::experimental_server_marketplace_package_revoke`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalServerMarketplacePackageRevokeInput {
+    pub hash: MarketplacePackageHash,
+    pub location: Option<LocationQueryInput>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct CredentialOAuth {
     pub r#type: tag::Oauth,
@@ -14255,6 +14766,14 @@ pub struct ConfigEntryDocumentInfoMcp {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigMarketplace {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigEntryDocumentInfoCompactionKeep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tokens: Option<i64>,
@@ -15000,6 +15519,8 @@ pub struct ConfigEntryDocumentInfoExperimental {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env_secrets: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin_marketplace: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_generate: Option<ConfigEntryDocumentInfoExperimentalVideoGenerate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part_rows: Option<bool>,
@@ -15057,6 +15578,8 @@ pub struct ConfigEntryDocumentInfo {
     pub tool_output: Option<ConfigEntryDocumentInfoToolOutput>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp: Option<ConfigEntryDocumentInfoMcp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marketplace: Option<ConfigMarketplace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compaction: Option<ConfigEntryDocumentInfoCompaction>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -15573,6 +16096,63 @@ pub struct McpServerNotFoundError {
 
 impl crate::TaggedError for McpServerNotFoundError {
     const TAG: &'static str = "McpServerNotFoundError";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceTrustError {
+    #[serde(rename = "_tag")]
+    pub tag: String,
+    pub publisher: String,
+    #[serde(rename = "keyID", default, skip_serializing_if = "Option::is_none")]
+    pub key_id: Option<String>,
+    pub message: String,
+}
+
+impl crate::TaggedError for MarketplaceTrustError {
+    const TAG: &'static str = "MarketplaceTrustError";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceNotFoundError {
+    #[serde(rename = "_tag")]
+    pub tag: String,
+    #[serde(rename = "pluginID")]
+    pub plugin_id: String,
+    pub message: String,
+}
+
+impl crate::TaggedError for MarketplaceNotFoundError {
+    const TAG: &'static str = "MarketplaceNotFoundError";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceOperationError {
+    #[serde(rename = "_tag")]
+    pub tag: String,
+    #[serde(rename = "pluginID")]
+    pub plugin_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<String>,
+    pub message: String,
+}
+
+impl crate::TaggedError for MarketplaceOperationError {
+    const TAG: &'static str = "MarketplaceOperationError";
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MarketplaceConfirmationRequiredError {
+    #[serde(rename = "_tag")]
+    pub tag: String,
+    pub publisher: String,
+    #[serde(rename = "keyID")]
+    pub key_id: String,
+    pub fingerprint: String,
+    pub message: String,
+}
+
+impl crate::TaggedError for MarketplaceConfirmationRequiredError {
+    const TAG: &'static str = "MarketplaceConfirmationRequiredError";
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

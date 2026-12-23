@@ -1451,6 +1451,7 @@ declare module "opencode:plugin" {
       }
       servers?: Record<string, McpLocalConfigEncoded | McpRemoteConfigEncoded>
     }
+    marketplace?: ConfigMarketplace
     compaction?: {
       auto?: boolean
       background?: boolean
@@ -1503,6 +1504,7 @@ declare module "opencode:plugin" {
       no_project?: boolean
       sidebar_multi_select?: boolean
       env_secrets?: boolean
+      plugin_marketplace?: boolean
       video_generate?: boolean | {
         model?: ConfigModelShort | {
           providerID: string
@@ -1536,6 +1538,11 @@ declare module "opencode:plugin" {
     disabled?: boolean
     env?: Record<string, string>
     initialization?: Record<string, unknown>
+  }
+
+  export type ConfigMarketplace = {
+    url?: string
+    ttl?: number
   }
 
   export type ConfigModelCapabilities = {
@@ -2572,6 +2579,145 @@ declare module "opencode:plugin" {
   export type MachineUpdateState = "downloading" | "draining" | "restarting" | "up-to-date"
 
   export type MachineVersion = string
+
+  export type MarketplaceCategory = {
+    id: MarketplaceCategoryID
+    name: string
+    description?: string
+    order: number
+  }
+
+  export type MarketplaceCategoryID = string
+
+  export type MarketplaceDetails = {
+    plugin: MarketplaceSummary
+    versions: MarketplaceVersionInfo[]
+    documentation?: MarketplaceDocumentation
+  }
+
+  export type MarketplaceDocumentation = {
+    homepage?: string
+    readme?: string
+    changelog?: string
+  }
+
+  export type MarketplaceID = string
+
+  export type MarketplaceInstalled = {
+    id: MarketplaceID
+    version: MarketplaceVersion
+    name: string
+    publisher: MarketplacePublisher
+    state: MarketplaceState
+    error?: string
+    active?: boolean
+    permissions: MarketplacePermission[]
+    timeInstalled: number | "Infinity" | "-Infinity" | "NaN"
+    timeUpdated: number | "Infinity" | "-Infinity" | "NaN"
+  }
+
+  export type MarketplaceLifecycle = "Installed" | "Enabled" | "Active" | "Failed" | "Updating" | "Uninstalling"
+
+  export type MarketplaceOperation = {
+    kind: string
+    from?: MarketplaceVersion
+    target?: MarketplaceVersion
+    credentials?: "keep" | "remove"
+  }
+
+  export type MarketplacePackage = {
+    hash: string
+    pluginID: MarketplaceID
+    version: MarketplaceVersion
+    publisher: MarketplacePublisher
+    keyID: string
+    size: number
+    channel: "stable" | "beta" | "dev"
+    status: "published" | "withdrawn" | "revoked"
+    permissions: MarketplacePermission[]
+    minCensorVersion: MarketplaceVersion
+    platforms: MarketplacePlatform[]
+    timePublished: number | "Infinity" | "-Infinity" | "NaN"
+    timeWithdrawn?: number | "Infinity" | "-Infinity" | "NaN"
+    notes?: string
+  }
+
+  export type MarketplacePackageAvailability = {
+    package: MarketplacePackage
+    compatible: boolean
+    reasons: string[]
+    downloadURL: string
+  }
+
+  export type MarketplacePackageDownload = {
+    package: string
+    checksum: string
+    size: number
+  }
+
+  export type MarketplacePermission = "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+
+  export type MarketplacePlatform = "windows" | "macos" | "linux" | "wasm"
+
+  export type MarketplacePublisher = {
+    id: string
+    name: string
+    verified?: boolean
+  }
+
+  export type MarketplaceSignature = {
+    publisher: string
+    keyID: string
+    publicKey?: string
+    signature: string
+  }
+
+  export type MarketplaceState = "enabled" | "disabled" | "failed" | "uninstalling"
+
+  export type MarketplaceStatus = {
+    plugin: MarketplaceInstalled
+    lifecycle: MarketplaceLifecycle
+    operation?: MarketplaceOperation
+  }
+
+  export type MarketplaceSummary = {
+    id: MarketplaceID
+    name: string
+    description: string
+    logo?: string
+    category: MarketplaceCategoryID
+    publisher: MarketplacePublisher
+    tags?: string[]
+    featured?: boolean
+    rating?: number | "Infinity" | "-Infinity" | "NaN"
+    latest: MarketplaceVersionInfo
+  }
+
+  export type MarketplaceTrustKey = {
+    publisherID: string
+    publisherName: string
+    keyID: string
+    publicKey: string
+    fingerprint: string
+    status: "trusted" | "revoked"
+    source: "user" | "marketplace" | "admin"
+    timeCreated: number | "Infinity" | "-Infinity" | "NaN"
+    timeRevoked?: number | "Infinity" | "-Infinity" | "NaN"
+    timeUpdated: number | "Infinity" | "-Infinity" | "NaN"
+  }
+
+  export type MarketplaceVersion = string
+
+  export type MarketplaceVersionInfo = {
+    version: MarketplaceVersion
+    minCensorVersion: MarketplaceVersion
+    platforms: MarketplacePlatform[]
+    permissions: MarketplacePermission[]
+    checksum?: string
+    downloadUrl?: string
+    changelog?: string
+    publishedAt?: number | "Infinity" | "-Infinity" | "NaN"
+  }
 
   export type McpAppCallResult = {
     isError: boolean
@@ -5450,6 +5596,126 @@ declare module "opencode:plugin" {
           scope: EnvSecretScope
           projectID?: ProjectID
         }) => Promise<EnvSecretSummary>
+      }
+      server: {
+        marketplace: {
+          categories: (input?: {
+            location?: { directory?: string }
+          }) => Promise<MarketplaceCategory[]>
+          details: (input: {
+            pluginID: string
+            location?: { directory?: string }
+          }) => Promise<MarketplaceDetails | null>
+          disable: (input: {
+            pluginID: string
+            location?: { directory?: string }
+          }) => Promise<MarketplaceStatus>
+          enable: (input: {
+            pluginID: string
+            location?: { directory?: string }
+          }) => Promise<MarketplaceStatus>
+          install: (input: {
+            location?: { directory?: string }
+            manifest: unknown
+            files: Record<string, string>
+            checksums?: Record<string, string> | null
+            signature?: MarketplaceSignature | null
+            consent: boolean
+            confirmPublisher?: boolean | null
+          }) => Promise<MarketplaceStatus>
+          installed: (input?: {
+            location?: { directory?: string }
+          }) => Promise<MarketplaceStatus[]>
+          operation: (input: {
+            pluginID: string
+            location?: { directory?: string }
+          }) => Promise<{
+            lifecycle: MarketplaceLifecycle
+            operation?: MarketplaceOperation | null
+          }>
+          package: (input: {
+            hash: string
+            location?: { directory?: string }
+          }) => Promise<MarketplacePackageAvailability>
+          packageDownload: (input: {
+            hash: string
+            location?: { directory?: string }
+          }) => Promise<MarketplacePackageDownload>
+          packageInstall: (input: {
+            hash: string
+            location?: { directory?: string }
+            consent: boolean
+            confirmPublisher?: boolean | null
+          }) => Promise<MarketplaceStatus>
+          packagePublish: (input: {
+            location?: { directory?: string }
+            package: string
+            channel?: "stable" | "beta" | "dev" | null
+            notes?: string | null
+          }) => Promise<MarketplacePackage>
+          packageRevoke: (input: {
+            hash: string
+            location?: { directory?: string }
+          }) => Promise<void>
+          packageWithdraw: (input: {
+            hash: string
+            location?: { directory?: string }
+          }) => Promise<void>
+          packages: (input: {
+            pluginID: string
+            location?: { directory?: string }
+          }) => Promise<MarketplacePackageAvailability[]>
+          permissionGrant: (input: {
+            pluginID: string
+            location?: { directory?: string }
+            permission: MarketplacePermission
+          }) => Promise<MarketplaceStatus>
+          permissionRevoke: (input: {
+            pluginID: string
+            permission: "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+            location?: { directory?: string }
+          }) => Promise<MarketplaceStatus>
+          publisherRevoke: (input: {
+            keyID: string
+            location?: { directory?: string }
+          }) => Promise<void>
+          publisherTrust: (input: {
+            location?: { directory?: string }
+            publisherID: string
+            publisherName: string
+            keyID: string
+            publicKey: string
+            restore?: boolean | null
+          }) => Promise<MarketplaceTrustKey>
+          publishers: (input?: {
+            location?: { directory?: string }
+          }) => Promise<MarketplaceTrustKey[]>
+          search: (input?: {
+            location?: { directory?: string }
+            query?: string
+            category?: string
+            limit?: number
+          }) => Promise<MarketplaceSummary[]>
+          status: (input: {
+            pluginID: string
+            location?: { directory?: string }
+          }) => Promise<MarketplaceStatus>
+          uninstall: (input: {
+            pluginID: string
+            location?: { directory?: string }
+            credentials?: "keep" | "remove"
+          }) => Promise<void>
+          update: (input: {
+            pluginID: string
+            location?: { directory?: string }
+            manifest: unknown
+            files: Record<string, string>
+            checksums?: Record<string, string> | null
+            signature?: MarketplaceSignature | null
+            consent: boolean
+            confirmPublisher?: boolean | null
+          }) => Promise<MarketplaceStatus>
+        }
       }
       session: {
         asset: (input: {
