@@ -62,6 +62,8 @@ export const InstalledTable = sqliteTable("marketplace_installed", {
   operation: text(),
   operation_from: text(),
   operation_target: text(),
+  /** The credential cleanup policy an uninstall must follow if it is interrupted. */
+  operation_credentials: text().$type<"keep" | "remove">(),
   ...Timestamps,
 })
 

@@ -4,6 +4,12 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { NodeHttpCompression, NodeStream } from "@effect/platform-node-shared"
 import { BrowserTunnelGateway } from "@opencode/core/experimental/browser-tunnel"
 import { Bus } from "@opencode/core/bus"
+import { Flag } from "@opencode/core/flag"
+import { Location } from "@opencode/core/location"
+import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { MarketplaceLifecycle } from "@opencode/core/marketplace/lifecycle"
+import { MarketplaceRecovery } from "@opencode/core/marketplace/recovery"
+import { AbsolutePath } from "@opencode/core/schema"
 import { SessionRestart } from "@opencode/core/session/execution/restart"
 import { Automation } from "@opencode/core/automation"
 import { SessionSearchBuild } from "@opencode/core/session/search-build"
@@ -201,6 +207,9 @@ export const start = Effect.fn("ServerProcess.start")(function* <E, R>(
     if (lifecycle) {
       yield* installRestartContinuity(context).pipe(Effect.provideService(Scope.Scope, applicationScope))
     }
+    // Marketplace recovery completes before the server reports ready: durable state is
+    // reconciled first, then runtime registrations are rebuilt for the base Location.
+    yield* recoverMarketplace(context).pipe(Effect.provideService(Scope.Scope, applicationScope))
     // Automations run from any server process (`service`, `opencode serve`, or `--standalone`); the table holds all their state.
     yield* Effect.forkIn(Context.get(context, Automation.Service).run, applicationScope)
     // Likewise the one-time session search build, once a location has sqlite_fts on.
@@ -376,4 +385,29 @@ const installRestartContinuity = Effect.fnUntraced(function* (context: Context.C
     withoutParentSpan,
     Effect.forkScoped,
   )
+})
+
+/**
+ * Marketplace recovery at boot. Durable records, files, journals and the persisted credential policy
+ * are reconciled first; only then are previously active plugins re-enabled in the base Location.
+ * A plugin that cannot be re-enabled is marked failed by the lifecycle, never left claiming Active.
+ * A failure to recover durable state fails the boot instead of serving inconsistent plugin state.
+ */
+export const recoverMarketplace = Effect.fnUntraced(function* (
+  context: Context.Context<MarketplaceRecovery.Service | LocationServiceMap.Service>,
+  directory: string = process.cwd(),
+) {
+  const snapshot = yield* Context.get(context, MarketplaceRecovery.Service).recover()
+  if (snapshot.active.length === 0) return
+  const locations = Context.get(context, LocationServiceMap.Service)
+  const instance = yield* locations.contextEffect(Location.Ref.make({ directory: AbsolutePath.make(directory) }))
+  if (!(yield* Flag.enabled("plugin_marketplace").pipe(Effect.provide(instance)))) return
+  const lifecycle = Context.get(instance, MarketplaceLifecycle.Service)
+  for (const record of snapshot.active) {
+    yield* lifecycle.enable(record.id).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("marketplace plugin could not be reactivated", { id: record.id, cause }),
+      ),
+    )
+  }
 })

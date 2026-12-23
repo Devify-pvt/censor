@@ -45,6 +45,8 @@ import { SessionRestart } from "@opencode/core/session/execution/restart"
 import { Automation } from "@opencode/core/automation"
 import { MarketplaceRegistry } from "@opencode/core/marketplace/registry"
 import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
+import { MarketplaceRecovery } from "@opencode/core/marketplace/recovery"
+import { MarketplaceTrust } from "@opencode/core/marketplace/trust"
 import { PluginUpdate } from "@opencode/core/plugin/update"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
 import { WellKnown } from "@opencode/core/wellknown"
@@ -91,6 +93,10 @@ const applicationServiceNodes = [
   Bus.node,
   MarketplaceRegistry.node,
   MarketplaceInstalled.node,
+  // Reconciles interrupted marketplace operations before the server reports ready.
+  MarketplaceRecovery.node,
+  // The trust and trust-management API reads and writes this store directly.
+  MarketplaceTrust.node,
   // Before the jobs and sessions, so they are released after them: a shutdown's interrupted shell calls and jobs
   // still reach the daemon to stop their commands, and a command being created never falls back to spawning.
   PersistentPty.node,

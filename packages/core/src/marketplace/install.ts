@@ -32,6 +32,8 @@ export class PublisherChanged extends Schema.TaggedError<PublisherChanged>()("Ma
 export type Error =
   | Failed
   | PublisherChanged
+  | MarketplaceInstalled.PublisherChanged
+  | MarketplaceInstalled.Locked
   | MarketplacePackage.Invalid
   | MarketplaceSignature.Error
 
@@ -160,12 +162,6 @@ const build = (root: Effect.Effect<string, never, Global.Service>) =>
         install,
         recover: Effect.fn("MarketplaceInstall.recover")(function* () {
           const records = yield* installed.list()
-          const known = new Set(records.map((record) => String(record.id)))
-          const roots = yield* io("$", "validate", "list plugins", () => fs.readdir(base)).pipe(Effect.orElseSucceed(() => [] as string[]))
-          // A plugin directory with no record is a crashed install or a finished removal.
-          for (const root of roots) {
-            if (!known.has(root)) yield* remove(root, path.join(base, root)).pipe(Effect.ignore)
-          }
           const broken: Marketplace.ID[] = []
           for (const record of records) {
             // The lifecycle finishes an uninstall; its files are removed there.

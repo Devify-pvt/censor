@@ -2,7 +2,7 @@ export * as MarketplaceInstalled from "./installed.js"
 
 import { Marketplace } from "@opencode/schema/marketplace"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 import { Context, Effect, Layer, Schema } from "effect"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
@@ -47,8 +47,11 @@ export interface AuditEntry {
 
 /** What a restart found: runtime state is gone, and some operations were interrupted. */
 export interface Recovery {
-  /** Rows caught mid-uninstall; their files and registrations still need removing. */
-  readonly uninstalling: ReadonlyArray<Marketplace.Installed>
+  /** Rows caught mid-uninstall, with the credential policy the operation persisted. */
+  readonly uninstalling: ReadonlyArray<{
+    readonly plugin: Marketplace.Installed
+    readonly credentials: "keep" | "remove"
+  }>
   /** Rows that were active; the runtime registrations must be rebuilt after a restart. */
   readonly active: ReadonlyArray<Marketplace.Installed>
   /** Rows caught mid-update, with the versions the journal recorded. */
@@ -58,6 +61,18 @@ export interface Recovery {
     readonly target?: Marketplace.Version
   }>
 }
+
+export class PublisherChanged extends Schema.TaggedError<PublisherChanged>()("MarketplaceInstalledPublisherChanged", {
+  id: Schema.String,
+  installed: Schema.String,
+  offered: Schema.String,
+}) {}
+
+/** The record is mid-uninstall; it must be finished or removed, never overwritten. */
+export class Locked extends Schema.TaggedError<Locked>()("MarketplaceInstalledLocked", {
+  id: Schema.String,
+  state: Schema.String,
+}) {}
 
 export interface Interface {
   readonly list: () => Effect.Effect<ReadonlyArray<Marketplace.Installed>>
@@ -71,7 +86,7 @@ export interface Interface {
   readonly record: (
     manifest: Marketplace.Manifest,
     options?: { readonly keyID?: string },
-  ) => Effect.Effect<Marketplace.Installed>
+  ) => Effect.Effect<Marketplace.Installed, PublisherChanged | Locked>
   /** Applies one lifecycle event, persists the result, audits it, and publishes it. */
   readonly apply: (id: Marketplace.ID, event: Event) => Effect.Effect<Marketplace.Installed | undefined>
   /** Marks the plugin's runtime capabilities as initialized (or gone), audited. */
@@ -81,11 +96,19 @@ export interface Interface {
     id: Marketplace.ID,
     input: { readonly from: Marketplace.Version; readonly target: Marketplace.Version },
   ) => Effect.Effect<void>
+  /** Journals an uninstall's credential policy before anything is removed. */
+  readonly beginUninstall: (id: Marketplace.ID, credentials: "keep" | "remove") => Effect.Effect<void>
   /** Clears the update journal after the update committed or rolled back. */
   readonly endUpdate: (id: Marketplace.ID) => Effect.Effect<void>
-  /** The update journal, for deriving the current lifecycle state. */
+  /** The operation journal, for deriving the current lifecycle state and recovering it. */
   readonly journal: (id: Marketplace.ID) => Effect.Effect<
-    { readonly operation?: string; readonly from?: string; readonly target?: string } | undefined
+    | {
+        readonly operation?: string
+        readonly from?: string
+        readonly target?: string
+        readonly credentials?: "keep" | "remove"
+      }
+    | undefined
   >
   /** Appends an audit entry for an operation that is not a plain state change. */
   readonly note: (id: Marketplace.ID, action: string, detail?: unknown) => Effect.Effect<void>
@@ -94,6 +117,10 @@ export interface Interface {
   /** Deletes the plugin's record and grants. Audit history stays. */
   readonly remove: (id: Marketplace.ID) => Effect.Effect<void>
   readonly permissions: (id: Marketplace.ID) => Effect.Effect<ReadonlyArray<Marketplace.Permission>>
+  /** Adds one permission grant for the installed version, audited. */
+  readonly grant: (id: Marketplace.ID, permission: Marketplace.Permission) => Effect.Effect<void>
+  /** Removes one permission grant, audited. */
+  readonly revoke: (id: Marketplace.ID, permission: Marketplace.Permission) => Effect.Effect<void>
   readonly audit: (id: Marketplace.ID) => Effect.Effect<ReadonlyArray<AuditEntry>>
   /**
    * After a restart: clears every `active` flag (runtime registrations do not survive a
@@ -170,7 +197,9 @@ const layer = Layer.effect(
       // Runtime registrations never survive a restart: the flag must not claim they do.
       yield* db.update(InstalledTable).set({ active: false }).where(eq(InstalledTable.active, true)).run().pipe(Effect.orDie)
       return {
-        uninstalling: rows.filter((row) => row.state === "uninstalling").map(toInstalled),
+        uninstalling: rows
+          .filter((row) => row.state === "uninstalling" || row.operation === "uninstalling")
+          .map((row) => ({ plugin: toInstalled(row), credentials: row.operation_credentials ?? "keep" })),
         active: rows.filter((row) => row.active && row.state === "enabled").map(toInstalled),
         updating: rows
           .filter((row) => row.operation === "updating")
@@ -201,6 +230,17 @@ const layer = Layer.effect(
         yield* db
           .transaction((tx) =>
             Effect.gen(function* () {
+              const existing = yield* tx.select().from(InstalledTable).where(eq(InstalledTable.id, manifest.id)).get()
+              // The installer is the only path allowed to move a plugin between publishers, and it
+              // checks continuity first. A direct record call must never do it silently.
+              if (existing && existing.publisher_id !== manifest.publisher.id)
+                return yield* new PublisherChanged({
+                  id: manifest.id,
+                  installed: existing.publisher_id,
+                  offered: manifest.publisher.id,
+                })
+              if (existing?.state === "uninstalling")
+                return yield* new Locked({ id: manifest.id, state: existing.state })
               yield* tx
                 .insert(InstalledTable)
                 .values({
@@ -241,7 +281,10 @@ const layer = Layer.effect(
                 .run()
             }),
           )
-          .pipe(Effect.orDie)
+          .pipe(
+            Effect.catchTag("EffectDrizzleQueryError", (error) => Effect.die(error)),
+            Effect.catchTag("SqlError", (error) => Effect.die(error)),
+          )
         yield* bus.publish(Marketplace.Event.Installed, { id: manifest.id, version: manifest.version })
         const installed = yield* get(manifest.id)
         if (!installed) return yield* Effect.die(new Error(`installed plugin ${manifest.id} vanished`))
@@ -269,10 +312,20 @@ const layer = Layer.effect(
           .pipe(Effect.orDie)
         yield* note(id, "update.start", { from: input.from, target: input.target })
       }),
+      beginUninstall: Effect.fn("MarketplaceInstalled.beginUninstall")(function* (id, credentials) {
+        // Persisted before any file or credential is touched: a restart must follow the same policy.
+        yield* db
+          .update(InstalledTable)
+          .set({ operation: "uninstalling", operation_credentials: credentials })
+          .where(eq(InstalledTable.id, id))
+          .run()
+          .pipe(Effect.orDie)
+        yield* note(id, "uninstall.start", { credentials })
+      }),
       endUpdate: Effect.fn("MarketplaceInstalled.endUpdate")(function* (id) {
         yield* db
           .update(InstalledTable)
-          .set({ operation: null, operation_from: null, operation_target: null })
+          .set({ operation: null, operation_from: null, operation_target: null, operation_credentials: null })
           .where(eq(InstalledTable.id, id))
           .run()
           .pipe(Effect.orDie)
@@ -283,6 +336,7 @@ const layer = Layer.effect(
             operation: InstalledTable.operation,
             from: InstalledTable.operation_from,
             target: InstalledTable.operation_target,
+            credentials: InstalledTable.operation_credentials,
           })
           .from(InstalledTable)
           .where(eq(InstalledTable.id, id))
@@ -293,6 +347,7 @@ const layer = Layer.effect(
           operation: row.operation,
           ...(row.from ? { from: row.from } : {}),
           ...(row.target ? { target: row.target } : {}),
+          ...(row.credentials ? { credentials: row.credentials } : {}),
         }
       }),
       note: Effect.fn("MarketplaceInstalled.note")(function* (id, action, detail) {
@@ -329,6 +384,30 @@ const layer = Layer.effect(
           .all()
           .pipe(Effect.orDie)
         return rows.map((row) => row.permission)
+      }),
+      grant: Effect.fn("MarketplaceInstalled.grant")(function* (id, permission) {
+        const record = yield* db
+          .select({ version: InstalledTable.version })
+          .from(InstalledTable)
+          .where(eq(InstalledTable.id, id))
+          .get()
+          .pipe(Effect.orDie)
+        if (!record) return
+        yield* db
+          .insert(PermissionTable)
+          .values({ plugin_id: id, permission, version: record.version })
+          .onConflictDoNothing()
+          .run()
+          .pipe(Effect.orDie)
+        yield* note(id, "permission.grant", { permission })
+      }),
+      revoke: Effect.fn("MarketplaceInstalled.revoke")(function* (id, permission) {
+        yield* db
+          .delete(PermissionTable)
+          .where(and(eq(PermissionTable.plugin_id, id), eq(PermissionTable.permission, permission)))
+          .run()
+          .pipe(Effect.orDie)
+        yield* note(id, "permission.revoke", { permission })
       }),
       audit: Effect.fn("MarketplaceInstalled.audit")(function* (id) {
         const rows = yield* db

@@ -474,6 +474,43 @@ describe("MarketplaceLifecycle", () => {
       }),
     ))
 
+  test("recover follows the credential policy an interrupted uninstall persisted", () =>
+    run(({ mcp, root }) =>
+      Effect.gen(function* () {
+        const lifecycle = yield* MarketplaceLifecycle.Service
+        const installed = yield* MarketplaceInstalled.Service
+        const credentials = yield* Credential.Service
+        const trust = yield* MarketplaceTrust.Service
+        const pair = keypair()
+        yield* trustKey(trust, pair)
+        const input = signed(
+          source({
+            authentication: [{ id: "key", type: "api-key", label: "API key" }],
+            capabilities: { mcp: [{ ...notes, auth: "key" }] },
+            permissions: ["mcp.connect"],
+          }),
+          pair,
+        )
+        yield* credentials.create({
+          integrationID: MarketplaceMcp.integrationID(id, "key"),
+          value: { type: "key", key: "secret" },
+        })
+        yield* lifecycle.install({ source: input, consent })
+
+        // A crash after the policy was journaled and the state moved, before anything was removed.
+        yield* installed.beginUninstall(id, "remove")
+        yield* installed.apply(id, { type: "uninstall" })
+        mcp.servers.clear()
+
+        yield* lifecycle.recover()
+        expect(yield* installed.get(id)).toBeUndefined()
+        expect(yield* credentials.list(MarketplaceMcp.integrationID(id, "key"))).toHaveLength(0)
+        expect(yield* Effect.promise(() => fs.readdir(pluginRoot(root)).catch(() => [] as string[]))).toEqual([])
+        // Recovery is idempotent.
+        yield* lifecycle.recover()
+      }),
+    ))
+
   test("is idempotent for enable, disable and uninstall, and keeps the audit history", () =>
     run(() =>
       Effect.gen(function* () {

@@ -300,6 +300,58 @@ export const Installed = Schema.Struct({
   timeUpdated: Schema.Number,
 }).annotate({ identifier: "Marketplace.Installed" })
 
+/** The explicit lifecycle of an installed plugin, derived from its record and operation journal. */
+export const Lifecycle = Schema.Literals([
+  "Installed",
+  "Enabled",
+  "Active",
+  "Failed",
+  "Updating",
+  "Uninstalling",
+]).annotate({ identifier: "Marketplace.Lifecycle" })
+export type Lifecycle = typeof Lifecycle.Type
+
+/** An in-flight update or uninstall, as the journal recorded it. */
+export interface Operation extends Schema.Schema.Type<typeof Operation> {}
+export const Operation = Schema.Struct({
+  kind: Schema.String,
+  from: Version.pipe(optional),
+  target: Version.pipe(optional),
+  /** The credential cleanup policy an interrupted uninstall follows. */
+  credentials: Schema.Literals(["keep", "remove"]).pipe(optional),
+}).annotate({ identifier: "Marketplace.Operation" })
+
+/** One installed plugin with its lifecycle and in-flight operation. */
+export interface Status extends Schema.Schema.Type<typeof Status> {}
+export const Status = Schema.Struct({
+  plugin: Installed,
+  lifecycle: Lifecycle,
+  operation: Operation.pipe(optional),
+}).annotate({ identifier: "Marketplace.Status" })
+
+/** A publisher key the verifier may accept. A revoked key stays listed so it is rejected, not unknown. */
+export interface SignatureKey extends Schema.Schema.Type<typeof SignatureKey> {}
+export const SignatureKey = Schema.Struct({
+  publisher: Schema.String,
+  keyID: Schema.String,
+  /** Ed25519 public key, SPKI PEM or base64 SPKI DER. */
+  publicKey: Schema.String,
+  revoked: Schema.Number.pipe(optional),
+}).annotate({ identifier: "Marketplace.SignatureKey" })
+
+/** A publisher's Ed25519 signature over the canonical manifest and file hashes. */
+export interface Signature extends Schema.Schema.Type<typeof Signature> {}
+export const Signature = Schema.Struct({
+  publisher: Schema.String,
+  keyID: Schema.String,
+  /**
+   * The publisher's public key. Only used when the trust store has no key for this id, and only
+   * persisted after the user confirms it; a stored key always wins.
+   */
+  publicKey: Schema.String.pipe(optional),
+  signature: Schema.String,
+}).annotate({ identifier: "Marketplace.Signature" })
+
 /**
  * A publisher signing key as Censor stores it. A revoked key stays stored (and stays in the
  * verifier's key list, so it is rejected rather than treated as unknown).

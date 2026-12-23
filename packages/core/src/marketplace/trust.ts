@@ -2,7 +2,6 @@ import { Marketplace } from "@opencode/schema/marketplace"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { asc, eq } from "drizzle-orm"
 import { Context, Effect, Layer, Schema } from "effect"
-import { createHash } from "node:crypto"
 import { Database } from "../database/database.js"
 import { MarketplaceSignature } from "./signature.js"
 import { AuditTable, PublisherKeyTable } from "./sql.js"
@@ -36,6 +35,8 @@ export namespace MarketplaceTrust {
   export interface Interface {
     /** Every stored key, revoked ones included with their revocation time. */
     readonly keys: () => Effect.Effect<ReadonlyArray<MarketplaceSignature.Key>>
+    /** Every stored key with its publisher identity, status, source and timestamps. */
+    readonly list: () => Effect.Effect<ReadonlyArray<Marketplace.TrustKey>>
     /** Stores or refreshes a trusted key. A revoked key is refused unless `restore` is an admin action. */
     readonly trust: (input: Input & { readonly restore?: boolean }) => Effect.Effect<void, Revoked | Conflict>
     /** Revokes a key; it can never verify again. */
@@ -46,7 +47,7 @@ export namespace MarketplaceTrust {
 
   export class Service extends Context.Service<Service, Interface>()("@opencode/MarketplaceTrust") {}
 
-  export const fingerprint = (publicKey: string) => createHash("sha256").update(publicKey).digest("hex")
+  export const fingerprint = MarketplaceSignature.fingerprint
 
   const toTrustKey = (row: typeof PublisherKeyTable.$inferSelect): Marketplace.TrustKey => ({
     publisherID: row.publisher_id,
@@ -82,6 +83,15 @@ export namespace MarketplaceTrust {
             publicKey: row.public_key,
             ...(row.status === "revoked" ? { revoked: row.time_revoked ?? row.time_updated } : {}),
           }))
+        }),
+        list: Effect.fn("MarketplaceTrust.list")(function* () {
+          const rows = yield* db
+            .select()
+            .from(PublisherKeyTable)
+            .orderBy(asc(PublisherKeyTable.publisher_id), asc(PublisherKeyTable.time_created))
+            .all()
+            .pipe(Effect.orDie)
+          return rows.map(toTrustKey)
         }),
         trust: Effect.fn("MarketplaceTrust.trust")(function* (input) {
           // One transaction: the decision below and its write must not interleave with another

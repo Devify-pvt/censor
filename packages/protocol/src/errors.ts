@@ -396,3 +396,44 @@ export class PushDeviceNotFoundError extends Schema.TaggedError<PushDeviceNotFou
   },
   { httpApiStatus: 404 },
 ) {}
+
+export class MarketplaceNotFoundError extends Schema.TaggedError<MarketplaceNotFoundError>()(
+  "MarketplaceNotFoundError",
+  {
+    pluginID: Schema.String,
+    message: Schema.String,
+  },
+  { httpApiStatus: 404 },
+) {}
+
+export class MarketplaceOperationError extends Schema.TaggedError<MarketplaceOperationError>()(
+  "MarketplaceOperationError",
+  {
+    pluginID: Schema.String,
+    operation: Schema.optional(Schema.String),
+    message: Schema.String,
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class MarketplaceTrustError extends Schema.TaggedError<MarketplaceTrustError>()(
+  "MarketplaceTrustError",
+  {
+    publisher: Schema.String,
+    keyID: Schema.optional(Schema.String),
+    message: Schema.String,
+  },
+  { httpApiStatus: 403 },
+) {}
+
+/** An unknown publisher key needs an explicit confirmation before it can be trusted. */
+export class MarketplaceConfirmationRequiredError extends Schema.TaggedError<MarketplaceConfirmationRequiredError>()(
+  "MarketplaceConfirmationRequiredError",
+  {
+    publisher: Schema.String,
+    keyID: Schema.String,
+    fingerprint: Schema.String,
+    message: Schema.String,
+  },
+  { httpApiStatus: 409 },
+) {}

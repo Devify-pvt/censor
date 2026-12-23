@@ -30,6 +30,7 @@ import { WebSearchGroup } from "./groups/websearch.js"
 import { UsageGroup } from "./groups/usage.js"
 import { FlagGroup } from "./groups/flag.js"
 import { makeMcpGroup } from "./groups/mcp.js"
+import { makeMarketplaceGroup } from "./groups/marketplace.js"
 import { CredentialGroup } from "./groups/credential.js"
 import { ProjectGroup } from "./groups/project.js"
 import { WorktreeGroup } from "./groups/worktree.js"
@@ -61,6 +62,10 @@ type PtyGroups<LocationId extends HttpApiMiddleware.AnyId, LocationService> = Re
 
 type McpGroups<LocationId extends HttpApiMiddleware.AnyId, LocationService> = ReturnType<
   typeof makeMcpGroup<LocationId, LocationService>
+>
+
+type MarketplaceGroups<LocationId extends HttpApiMiddleware.AnyId, LocationService> = ReturnType<
+  typeof makeMarketplaceGroup<LocationId, LocationService>
 >
 
 type SessionGroups<
@@ -109,6 +114,7 @@ type ApiGroups<
   | LocationGroup<LocationId, LocationService>
   | PtyGroups<LocationId, LocationService>
   | McpGroups<LocationId, LocationService>
+  | MarketplaceGroups<LocationId, LocationService>
   | FormGroups<LocationId, LocationService>
   | SessionGroups<SessionLocationId, SessionLocationService, FormLocationId, FormLocationService>
   | MixedMiddlewareGroups<LocationId, LocationService, SessionLocationId, SessionLocationService>
@@ -179,6 +185,7 @@ const makeApiFromGroup = <
     .add(ProviderGroup.middleware(locationMiddleware))
     .add(IntegrationGroup.middleware(locationMiddleware))
     .add(makeMcpGroup(locationMiddleware))
+    .add(makeMarketplaceGroup(locationMiddleware))
     .add(CredentialGroup)
     .add(ProjectGroup)
     .add(makeFormGroup(locationMiddleware))

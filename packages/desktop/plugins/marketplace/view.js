@@ -1,7 +1,8 @@
-// The Plugins sidebar entry and dialog, drawn with the host's own widgets: a compact sidebar
-// row, then Marketplace and Installed tabs. Installed lists the server's plugin inventory with
-// its source and state; the Marketplace tab is an honest empty state until the catalog service
-// is configured (categories are marketplace data, never a hardcoded list).
+// The Plugins sidebar entry and dialog, drawn with the host's own widgets. Installed shows the
+// server's lifecycle status per plugin with real controls; Marketplace searches the catalog and
+// shows details. Nothing is invented: no Active badge without an active runtime, no verified
+// publisher without the marketplace's own flag, and no install button while no signed package
+// source exists.
 
 const ui = require("@opencode/ui");
 
@@ -11,9 +12,29 @@ const view = {};
 const BODY = Object.freeze({ size: 13, weight: "regular", lineHeight: 18, tracking: -0.04, color: "text-chrome" });
 const TITLE = Object.freeze({ size: 13, weight: "medium", lineHeight: 16, tracking: -0.04, color: "text-chrome" });
 const MUTED = Object.freeze({ size: 12, weight: "regular", lineHeight: 16, tracking: -0.04, color: "text-weak" });
+const FAINT = Object.freeze({ size: 12, weight: "regular", lineHeight: 16, tracking: -0.04, color: "text-faint" });
 const ENTRY = Object.freeze({ w: "full", gap: 10, px: 10, py: 6, radius: 6, align: "center" });
 const RULE = Object.freeze({ w: "full", h: 0.5, fill: "border-base" });
 const EMPTY = Object.freeze({ w: "full", gap: 6, px: 16, py: 24 });
+const ROW = Object.freeze({ w: "full", gap: 4, px: 16, py: 10 });
+
+const TONE = Object.freeze({
+    Active: "success",
+    Enabled: "accent",
+    Installed: "neutral",
+    Failed: "danger",
+    Updating: "warning",
+    Uninstalling: "warning",
+});
+
+const STATE_KEY = Object.freeze({
+    Active: "state.active",
+    Enabled: "state.enabled",
+    Installed: "state.installed",
+    Failed: "state.failed",
+    Updating: "state.updating",
+    Uninstalling: "state.uninstalling",
+});
 
 view.entry = (env) => {
     return ui.row(
@@ -25,9 +46,7 @@ view.entry = (env) => {
 view.render = (env) => {
     const s = env.state;
     const installedTab = { id: "installed", label: env.I18n.T("tab.installed") };
-    if (s.status === "ready") {
-        installedTab.badge = String(s.plugins.length);
-    }
+    if (s.installed.status === "ready") installedTab.badge = String(s.installed.items.length);
     const tabs = ui.tabs({
         items: [{ id: "marketplace", label: env.I18n.T("tab.marketplace") }, installedTab],
         value: s.tab,
@@ -37,71 +56,216 @@ view.render = (env) => {
     return ui.col({ w: "full", gap: 12 }, [tabs, s.tab === "installed" ? installed(env) : marketplace(env)]);
 };
 
+function loading() {
+    return ui.row({ w: "full", py: 32, center: true }, [ui.loader({ size: 16 })]);
+}
+
+function failed(env, error, retry) {
+    return ui.col({ w: "full", gap: 10, px: 16, py: 16 }, [
+        ui.text(env.I18n.T("error.load"), TITLE),
+        ui.text(String(error || ""), MUTED),
+        ui.button({ text: env.I18n.T("action.retry"), variant: "ghost-muted", size: "small", onPress: retry }),
+    ]);
+}
+
 function installed(env) {
     const s = env.state;
-    if (s.status === "idle" || s.status === "loading") {
-        return ui.row({ w: "full", py: 32, center: true }, [ui.loader({ size: 16 })]);
-    }
-    if (s.status === "failed") {
-        return ui.col({ w: "full", gap: 10, px: 16, py: 16 }, [
-            ui.text(env.I18n.T("error.load"), TITLE),
-            ui.text(String(s.error || ""), MUTED),
-            ui.button({
-                text: env.I18n.T("action.retry"),
-                variant: "ghost-muted",
-                size: "small",
-                onPress: () => env.refresh(),
-            }),
-        ]);
-    }
-    if (s.plugins.length === 0) {
+    if (s.installed.status === "idle" || s.installed.status === "loading") return loading();
+    if (s.installed.status === "failed") return failed(env, s.installed.error, () => env.refreshInstalled());
+    if (s.installed.items.length === 0) {
         return ui.col(EMPTY, [ui.text(env.I18n.T("empty.installed"), TITLE), ui.text(env.I18n.T("empty.installed.hint"), MUTED)]);
     }
     const rows = [];
-    s.plugins.forEach((p, i) => {
-        if (i > 0) {
-            rows.push(ui.box({ ...RULE, key: `rule-${i}` }));
-        }
-        rows.push(row(env, p, i));
+    s.installed.items.forEach((item, i) => {
+        if (i > 0) rows.push(ui.box({ ...RULE, key: `rule-${i}` }));
+        rows.push(installedRow(env, item, i));
     });
     return ui.col({ w: "full" }, rows);
 }
 
-function marketplace(env) {
-    return ui.col(EMPTY, [
-        ui.text(env.I18n.T("marketplace.empty"), TITLE),
-        ui.text(env.I18n.T("marketplace.empty.hint"), MUTED),
+function installedRow(env, item, i) {
+    const plugin = item.plugin || {};
+    const lifecycle = item.lifecycle || "Installed";
+    const busy = env.state.action.status === "running" && env.state.action.id === plugin.id;
+    const actionError = env.state.action.status === "failed" && env.state.action.id === plugin.id ? env.state.action.error : null;
+    const actions = [];
+    if (lifecycle === "Installed" || lifecycle === "Failed" || lifecycle === "Enabled") {
+        actions.push(
+            ui.button({
+                key: `enable-${i}`,
+                text: env.I18n.T("action.enable"),
+                variant: "neutral",
+                size: "small",
+                disabled: busy,
+                onPress: () => env.act(plugin.id, "enable"),
+            }),
+        );
+    }
+    if (lifecycle === "Active" || lifecycle === "Enabled") {
+        actions.push(
+            ui.button({
+                key: `disable-${i}`,
+                text: env.I18n.T("action.disable"),
+                variant: "ghost-muted",
+                size: "small",
+                disabled: busy,
+                onPress: () => env.act(plugin.id, "disable"),
+            }),
+        );
+    }
+    if (lifecycle !== "Updating" && lifecycle !== "Uninstalling") {
+        actions.push(
+            ui.button({
+                key: `uninstall-${i}`,
+                text: env.I18n.T("action.uninstall"),
+                variant: "ghost-muted",
+                size: "small",
+                disabled: busy,
+                onPress: () => env.act(plugin.id, "uninstall"),
+            }),
+        );
+    }
+    const publisher = plugin.publisher || {};
+    const meta = [String(plugin.version || ""), publisher.name || publisher.id || ""].filter(Boolean).join(" · ");
+    const operation = item.operation
+        ? `${env.I18n.T("operation.label")}: ${item.operation.kind}${item.operation.target ? ` → ${item.operation.target}` : ""}`
+        : null;
+    return ui.col({ ...ROW, key: `plugin-${i}` }, [
+        ui.row({ w: "full", gap: 8, align: "center" }, [
+            ui.text(String(plugin.name || plugin.id || "plugin"), TITLE),
+            ui.badge({ text: env.I18n.T(STATE_KEY[lifecycle] || "state.installed"), variant: TONE[lifecycle] || "neutral" }),
+            ui.spacer({ grow: 1 }),
+            ...actions,
+        ]),
+        ui.text(meta, MUTED),
+        plugin.permissions && plugin.permissions.length > 0
+            ? ui.text(`${env.I18n.T("marketplace.permissions")}: ${plugin.permissions.join(", ")}`, FAINT)
+            : null,
+        operation ? ui.text(operation, FAINT) : null,
+        plugin.error ? ui.text(String(plugin.error), { ...FAINT, color: "status-danger" }) : null,
+        actionError ? ui.text(String(actionError), { ...FAINT, color: "status-danger" }) : null,
+        busy ? ui.row({ w: "full", gap: 6, align: "center" }, [ui.loader({ size: 12 }), ui.text(env.I18n.T("action.working"), FAINT)]) : null,
     ]);
 }
 
-function name(p) {
-    if (p && typeof p.id === "string" && p.id !== "") {
-        return p.id;
-    }
-    const source = p && p.source ? p.source : {};
-    return source.target || source.path || source.type || "plugin";
+function marketplace(env) {
+    const s = env.state;
+    const search = ui.field({
+        key: "marketplace-search",
+        editor: env.search,
+        variant: "bare",
+        placeholder: env.I18n.T("marketplace.search"),
+        label: env.I18n.T("marketplace.search"),
+        grow: 1,
+    });
+    const clear = s.query
+        ? ui.button({ text: env.I18n.T("action.clear"), variant: "ghost-muted", size: "small", onPress: () => env.clearSearch() })
+        : null;
+    const chips = [
+        ui.button({
+            key: "category-all",
+            text: env.I18n.T("marketplace.all"),
+            variant: s.category === null ? "neutral" : "ghost-muted",
+            size: "small",
+            onPress: () => env.setCategory(null),
+        }),
+        ...s.catalog.categories.map((category, i) =>
+            ui.button({
+                key: `category-${i}`,
+                text: String(category.name),
+                variant: s.category === category.id ? "neutral" : "ghost-muted",
+                size: "small",
+                onPress: () => env.setCategory(category.id),
+            }),
+        ),
+    ];
+    return ui.col({ w: "full", gap: 12 }, [ui.row({ w: "full", gap: 8, align: "center" }, [search, clear]), ui.row({ w: "full", gap: 6, wrap: true }, chips), catalog(env)]);
 }
 
-function sourceLabel(p) {
-    const source = p && p.source ? p.source : {};
-    if (source.type === "package") {
-        return source.version ? `${source.target}@${source.version}` : String(source.target);
+function catalog(env) {
+    const s = env.state;
+    if (s.details) return details(env, s.details);
+    if (s.detailsStatus === "loading") return loading();
+    if (s.catalog.status === "idle" || s.catalog.status === "loading") return loading();
+    if (s.catalog.status === "failed") return failed(env, s.catalog.error, () => env.refreshCatalog());
+    if (s.catalog.items.length === 0) {
+        return ui.col(EMPTY, [ui.text(env.I18n.T("marketplace.empty"), TITLE), ui.text(env.I18n.T("marketplace.empty.hint"), MUTED)]);
     }
-    if (source.type === "local") {
-        return String(source.path);
-    }
-    return String(source.type || "");
+    const rows = [];
+    s.catalog.items.forEach((item, i) => {
+        if (i > 0) rows.push(ui.box({ ...RULE, key: `catalog-rule-${i}` }));
+        rows.push(
+            ui.row(
+                {
+                    key: `catalog-${i}`,
+                    w: "full",
+                    gap: 10,
+                    px: 16,
+                    py: 10,
+                    radius: 6,
+                    role: "button",
+                    label: String(item.name),
+                    onPress: () => env.loadDetails(item.id),
+                },
+                [
+                    ui.col({ gap: 2, grow: 1 }, [
+                        ui.row({ gap: 8, align: "center" }, [
+                            ui.text(String(item.name), TITLE),
+                            item.publisher && item.publisher.verified === true
+                                ? ui.badge({ text: env.I18n.T("marketplace.verified"), variant: "accent" })
+                                : null,
+                            item.featured ? ui.badge({ text: env.I18n.T("marketplace.featured"), variant: "subtle" }) : null,
+                        ]),
+                        ui.text(String(item.description || ""), MUTED),
+                        ui.text(
+                            [String(item.publisher && item.publisher.name ? item.publisher.name : ""), String(item.latest ? item.latest.version : "")]
+                                .filter(Boolean)
+                                .join(" · "),
+                            FAINT,
+                        ),
+                    ]),
+                    ui.icon("chevron-right", { size: 14, color: "icon-weaker" }),
+                ],
+            ),
+        );
+    });
+    return ui.col({ w: "full" }, rows);
 }
 
-function stateLabel(env, p) {
-    const state = p && p.state ? p.state : {};
-    return state.status === "active" ? env.I18n.T("state.active") : env.I18n.T("state.failed");
-}
-
-function row(env, p, i) {
-    return ui.col({ key: `plugin-${i}`, w: "full", gap: 4, px: 16, py: 10 }, [
-        ui.row({ w: "full", gap: 8, align: "center" }, [ui.text(name(p), TITLE), ui.text(stateLabel(env, p), MUTED)]),
-        ui.text(sourceLabel(p), MUTED),
+function details(env, entry) {
+    const plugin = entry.plugin || {};
+    const publisher = plugin.publisher || {};
+    const versions = entry.versions || [];
+    const latest = plugin.latest || versions[0] || {};
+    return ui.col({ w: "full", gap: 10, px: 16, py: 12 }, [
+        ui.row({ w: "full", gap: 8, align: "center" }, [
+            ui.button({
+                key: "details-back",
+                text: env.I18n.T("action.back"),
+                variant: "ghost-muted",
+                size: "small",
+                onPress: () => env.clearDetails(),
+            }),
+            ui.text(String(plugin.name || plugin.id), TITLE),
+            publisher.verified === true ? ui.badge({ text: env.I18n.T("marketplace.verified"), variant: "accent" }) : null,
+        ]),
+        ui.text(String(plugin.description || ""), BODY),
+        ui.text(`${env.I18n.T("marketplace.publisher")}: ${String(publisher.name || publisher.id || "")}`, MUTED),
+        latest.version
+            ? ui.text(
+                  `${env.I18n.T("marketplace.versions")}: ${versions.map((version) => String(version.version)).join(", ")}`,
+                  FAINT,
+              )
+            : null,
+        latest.permissions && latest.permissions.length > 0
+            ? ui.text(`${env.I18n.T("marketplace.permissions")}: ${latest.permissions.join(", ")}`, FAINT)
+            : null,
+        // The catalog has no signed package source to install from yet; saying so is better
+        // than an install button that cannot honestly complete.
+        ui.col({ w: "full", gap: 6, px: 12, py: 10, radius: 6, fill: "surface-1" }, [
+            ui.text(env.I18n.T("install.unavailable"), TITLE),
+            ui.text(env.I18n.T("install.unavailable.hint"), MUTED),
+        ]),
     ]);
 }
 

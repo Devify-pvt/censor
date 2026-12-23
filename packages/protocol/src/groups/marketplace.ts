@@ -1,7 +1,14 @@
 import { Marketplace } from "@opencode/schema/marketplace"
-import { Schema } from "effect"
-import { HttpApiEndpoint, OpenApi } from "effect/http-api"
-import { ServiceUnavailableError } from "../errors.js"
+import { Context, Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenApi } from "effect/http-api"
+import {
+  InvalidRequestError,
+  MarketplaceConfirmationRequiredError,
+  MarketplaceNotFoundError,
+  MarketplaceOperationError,
+  MarketplaceTrustError,
+  ServiceUnavailableError,
+} from "../errors.js"
 import { LocationQuery, locationQueryOpenApi } from "./location.js"
 
 const EXPERIMENTAL =
@@ -21,7 +28,63 @@ export const SearchQuery = Schema.Struct({
 }).annotate({ identifier: "Marketplace.SearchQuery" })
 export type SearchQuery = typeof SearchQuery.Type
 
-/** Lives in the `server.experimental` group (see `groups/experimental.ts`). */
+export const PackagePayload = Schema.Struct({
+  manifest: Schema.Unknown,
+  /** Package-relative path to base64 contents. Limits are enforced by the package validator. */
+  files: Schema.Record(Schema.String, Schema.String),
+  checksums: Schema.Record(Schema.String, Schema.String).pipe(Schema.optional),
+  signature: Marketplace.Signature.pipe(Schema.optional),
+  /** The user accepted the manifest's permissions. */
+  consent: Schema.Boolean,
+  /**
+   * The user confirmed an unknown publisher key. It never overrides a revoked key, and the key is
+   * persisted only if its signature verifies.
+   */
+  confirmPublisher: Schema.Boolean.pipe(Schema.optional),
+}).annotate({ identifier: "Marketplace.PackagePayload" })
+export type PackagePayload = typeof PackagePayload.Type
+
+export const TrustPayload = Schema.Struct({
+  publisherID: Schema.String,
+  publisherName: Schema.String,
+  /** The publisher's key id; one id names one publisher's one key. */
+  keyID: Schema.String,
+  /** Ed25519 public key, SPKI PEM or base64 SPKI DER. */
+  publicKey: Schema.String,
+  /** Explicit administrative restoration of a revoked key; audited. */
+  restore: Schema.Boolean.pipe(Schema.optional),
+}).annotate({ identifier: "Marketplace.TrustPayload" })
+export type TrustPayload = typeof TrustPayload.Type
+
+export const UninstallQuery = Schema.Struct({
+  ...LocationQuery.fields,
+  /** `remove` (default) deletes stored credentials; `keep` leaves them for a reinstall. */
+  credentials: Schema.Literals(["keep", "remove"]).pipe(Schema.optional),
+}).annotate({ identifier: "Marketplace.UninstallQuery" })
+export type UninstallQuery = typeof UninstallQuery.Type
+
+export const PermissionPayload = Schema.Struct({
+  permission: Marketplace.Permission,
+}).annotate({ identifier: "Marketplace.PermissionPayload" })
+export type PermissionPayload = typeof PermissionPayload.Type
+
+const status = Schema.Struct({ data: Marketplace.Status })
+const operation = Schema.Struct({
+  data: Schema.Struct({
+    lifecycle: Marketplace.Lifecycle,
+    operation: Marketplace.Operation.pipe(Schema.optional),
+  }),
+})
+
+const lifecycleErrors = [
+  InvalidRequestError,
+  MarketplaceNotFoundError,
+  MarketplaceOperationError,
+  MarketplaceTrustError,
+  MarketplaceConfirmationRequiredError,
+] as const
+
+/** Lives in its own group so every route gets the Location middleware (flag, lifecycle, trust). */
 export const MarketplaceEndpoints = [
   HttpApiEndpoint.get("marketplace.categories", "/api/experimental/marketplace/categories", {
     query: LocationQuery,
@@ -55,11 +118,178 @@ export const MarketplaceEndpoints = [
     ),
   HttpApiEndpoint.get("marketplace.installed", "/api/experimental/marketplace/installed", {
     query: LocationQuery,
-    success: Marketplace.Installed.pipe(Schema.Array),
+    success: Marketplace.Status.pipe(Schema.Array),
     error: ServiceUnavailableError,
   })
     .annotateMerge(locationQueryOpenApi)
     .annotateMerge(
       annotations("installed", "List installed marketplace plugins", "List installed marketplace plugins with their lifecycle state."),
     ),
-]
+  HttpApiEndpoint.get("marketplace.status", "/api/experimental/marketplace/installed/:pluginID", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: LocationQuery,
+    success: status,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "status",
+        "Get installed plugin",
+        "Read one installed plugin's record, lifecycle (Installed, Enabled, Active, Failed, Updating, Uninstalling) and in-flight operation. Active is only reported when the runtime capabilities actually initialized.",
+      ),
+    ),
+  HttpApiEndpoint.get("marketplace.operation", "/api/experimental/marketplace/installed/:pluginID/status", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: LocationQuery,
+    success: operation,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(annotations("operation", "Get lifecycle operation", "Poll the in-flight update or uninstall for one installed plugin.")),
+  HttpApiEndpoint.post("marketplace.install", "/api/experimental/marketplace/install", {
+    query: LocationQuery,
+    payload: PackagePayload,
+    success: status,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "install",
+        "Install a marketplace plugin",
+        "Validate the manifest and package, verify the publisher against persistent trust, apply the signature policy, obtain consent and confirmation, then install and activate transactionally. Never accepts a caller-supplied trusted-key list.",
+      ),
+    ),
+  HttpApiEndpoint.post("marketplace.update", "/api/experimental/marketplace/installed/:pluginID/update", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: LocationQuery,
+    payload: PackagePayload,
+    success: status,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "update",
+        "Update a marketplace plugin",
+        "Verify the new package and publisher again, enforce publisher continuity and downgrade protection, keep the old version until the new one is active, and restore it on failure.",
+      ),
+    ),
+  HttpApiEndpoint.post("marketplace.enable", "/api/experimental/marketplace/installed/:pluginID/enable", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: LocationQuery,
+    success: status,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "enable",
+        "Enable a marketplace plugin",
+        "Re-check the installed signing key's trust and revocation, the existing permission grants, then activate the declared capabilities. Credentials are preserved.",
+      ),
+    ),
+  HttpApiEndpoint.post("marketplace.disable", "/api/experimental/marketplace/installed/:pluginID/disable", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: LocationQuery,
+    success: status,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "disable",
+        "Disable a marketplace plugin",
+        "Remove the plugin's runtime registrations while preserving its credentials and permission grants.",
+      ),
+    ),
+  HttpApiEndpoint.delete("marketplace.uninstall", "/api/experimental/marketplace/installed/:pluginID", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: UninstallQuery,
+    success: HttpApiSchema.NoContent,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "uninstall",
+        "Uninstall a marketplace plugin",
+        "Deactivate the plugin, apply the explicit credential cleanup policy, and remove its files and records. Audit history is preserved.",
+      ),
+    ),
+  HttpApiEndpoint.post("marketplace.permission.grant", "/api/experimental/marketplace/installed/:pluginID/permissions", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: LocationQuery,
+    payload: PermissionPayload,
+    success: status,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "permissionGrant",
+        "Grant a plugin permission",
+        "Grant one permission the manifest declares. It takes effect on the next activation.",
+      ),
+    ),
+  HttpApiEndpoint.delete(
+    "marketplace.permission.revoke",
+    "/api/experimental/marketplace/installed/:pluginID/permissions/:permission",
+    {
+      params: Schema.Struct({ pluginID: Marketplace.ID, permission: Marketplace.Permission }),
+      query: LocationQuery,
+      success: status,
+      error: [...lifecycleErrors, ServiceUnavailableError],
+    },
+  )
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "permissionRevoke",
+        "Revoke a plugin permission",
+        "Revoke one permission grant. The plugin must be inactive first, so a running capability never keeps a permission the user removed.",
+      ),
+    ),
+  HttpApiEndpoint.get("marketplace.publishers", "/api/experimental/marketplace/publishers", {
+    query: LocationQuery,
+    success: Marketplace.TrustKey.pipe(Schema.Array),
+    error: [ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations("publishers", "List trusted publishers", "List every publisher key with its status, revocation time and source."),
+    ),
+  HttpApiEndpoint.post("marketplace.publisher.trust", "/api/experimental/marketplace/publishers", {
+    query: LocationQuery,
+    payload: TrustPayload,
+    success: Marketplace.TrustKey,
+    error: [InvalidRequestError, MarketplaceTrustError, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "publisherTrust",
+        "Trust a publisher key",
+        "Store or refresh a publisher key. A revoked key is refused unless an explicit administrative restore is requested, which is audited.",
+      ),
+    ),
+  HttpApiEndpoint.delete("marketplace.publisher.revoke", "/api/experimental/marketplace/publishers/:keyID", {
+    params: Schema.Struct({ keyID: Schema.String }),
+    query: LocationQuery,
+    success: HttpApiSchema.NoContent,
+    error: [MarketplaceTrustError, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations("publisherRevoke", "Revoke a publisher key", "Revoke a key: it can never verify again, even with confirmation."),
+    ),
+] as const
+
+/** `server.marketplace`: every route runs inside the request's Location. */
+export const makeMarketplaceGroup = <LocationId extends HttpApiMiddleware.AnyId, LocationService>(
+  locationMiddleware: Context.Key<LocationId, LocationService>,
+) =>
+  HttpApiGroup.make("server.marketplace")
+    .add(...MarketplaceEndpoints)
+    .middleware(locationMiddleware)

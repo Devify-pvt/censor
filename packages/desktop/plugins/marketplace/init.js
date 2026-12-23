@@ -1,7 +1,9 @@
 // The Plugins entry in the left sidebar (`sidebar.section`) and the Plugins dialog it opens:
-// Marketplace and Installed tabs over the server's plugin inventory (`GET /api/plugin`).
-// The marketplace catalog is served by the marketplace service; until it is configured the
-// Marketplace tab says so instead of inventing plugins.
+// Marketplace and Installed tabs over the server's marketplace API. Installed shows the real
+// lifecycle state the server reports (Installed, Enabled, Active, Failed, Updating, Uninstalling)
+// and lets the user enable, disable and uninstall. Marketplace browses the catalog and shows a
+// plugin's details; installing needs a signed package source, which the server does not offer yet,
+// so the view says so instead of pretending.
 
 const plugin = require("@opencode/plugin");
 
@@ -17,70 +19,184 @@ module.exports = plugin.defineWindow((ctx) => {
     const Theme = ctx.GetService("Theme");
 
     const changed = ctx.CreateSignal();
-    // A newer refresh owns the state; an older in-flight answer is dropped.
+    const search = ctx.CreateEditor("");
+    // A newer request owns the state; an older in-flight answer is dropped.
     let generation = 0;
+    let catalogGeneration = 0;
 
     const state = {
         tab: "installed", // "marketplace" | "installed"
-        status: "idle", // "idle" | "loading" | "ready" | "failed"
-        plugins: [],
-        error: null,
+        installed: { status: "idle", items: [], error: null },
+        catalog: { status: "idle", items: [], categories: [], error: null },
+        query: "",
+        category: null,
+        details: null,
+        detailsStatus: "idle",
+        action: { status: "idle", id: null, error: null },
     };
 
-    function refresh() {
-        if (!Server.IsLive()) {
-            state.status = "failed";
-            state.error = I18n.T("error.server");
-            changed.Fire();
-            return;
+    const fire = () => changed.Fire();
+    const message = (error) => String(error && error.message ? error.message : error);
+
+    async function request(method, path) {
+        if (!Server.IsLive()) throw new Error(I18n.T("error.server"));
+        const res = await Server.RequestAsync(method, path, null, { timeout: 20 });
+        if (!res.ok) {
+            const body = res.json;
+            const detail = body && (body.message || body._tag);
+            throw new Error(detail || res.error || `HTTP ${res.status}`);
         }
+        return res.json;
+    }
+
+    function refreshInstalled() {
         const gen = ++generation;
-        state.status = "loading";
-        state.error = null;
-        changed.Fire();
+        state.installed.status = "loading";
+        state.installed.error = null;
+        fire();
         task.spawn(async () => {
-            const res = await Server.RequestAsync("GET", "/api/plugin", null, { timeout: 15 });
-            if (gen !== generation) {
-                return;
+            try {
+                const items = await request("GET", "/api/experimental/marketplace/installed");
+                if (gen !== generation) return;
+                state.installed.items = Array.isArray(items) ? items : [];
+                state.installed.status = "ready";
+            } catch (error) {
+                if (gen !== generation) return;
+                state.installed.status = "failed";
+                state.installed.error = message(error);
             }
-            if (!res.ok) {
-                state.status = "failed";
-                state.error = res.error || `HTTP ${res.status}`;
-            } else {
-                // `/api/plugin` answers `{ location, data }`; older servers answered the bare list.
-                const body = res.json;
-                state.plugins = Array.isArray(body) ? body : body && Array.isArray(body.data) ? body.data : [];
-                state.status = "ready";
-            }
-            changed.Fire();
+            fire();
         });
     }
 
-    function setTab(tab) {
-        if ((tab !== "marketplace" && tab !== "installed") || state.tab === tab) {
-            return;
-        }
-        state.tab = tab;
-        changed.Fire();
-        if (tab === "installed" && state.status !== "loading") {
-            refresh();
-        }
+    function refreshCatalog() {
+        const gen = ++catalogGeneration;
+        state.catalog.status = "loading";
+        state.catalog.error = null;
+        fire();
+        task.spawn(async () => {
+            try {
+                const parts = [];
+                if (state.query) parts.push(`query=${encodeURIComponent(state.query)}`);
+                if (state.category) parts.push(`category=${encodeURIComponent(state.category)}`);
+                const suffix = parts.length > 0 ? `?${parts.join("&")}` : "";
+                const [items, categories] = await Promise.all([
+                    request("GET", `/api/experimental/marketplace/plugins${suffix}`),
+                    state.catalog.categories.length > 0
+                        ? Promise.resolve(state.catalog.categories)
+                        : request("GET", "/api/experimental/marketplace/categories"),
+                ]);
+                if (gen !== catalogGeneration) return;
+                state.catalog.items = Array.isArray(items) ? items : [];
+                state.catalog.categories = Array.isArray(categories) ? categories : [];
+                state.catalog.status = "ready";
+            } catch (error) {
+                if (gen !== catalogGeneration) return;
+                state.catalog.status = "failed";
+                state.catalog.error = message(error);
+            }
+            fire();
+        });
     }
+
+    function loadDetails(id) {
+        state.detailsStatus = "loading";
+        state.details = null;
+        fire();
+        task.spawn(async () => {
+            try {
+                const details = await request("GET", `/api/experimental/marketplace/plugins/${encodeURIComponent(id)}`);
+                state.details = details;
+                state.detailsStatus = details ? "ready" : "missing";
+            } catch (error) {
+                state.detailsStatus = "failed";
+                state.catalog.error = message(error);
+            }
+            fire();
+        });
+    }
+
+    async function act(id, action) {
+        state.action = { status: "running", id, error: null };
+        fire();
+        try {
+            const base = `/api/experimental/marketplace/installed/${encodeURIComponent(id)}`;
+            if (action === "enable") await request("POST", `${base}/enable`);
+            if (action === "disable") await request("POST", `${base}/disable`);
+            if (action === "uninstall") {
+                const confirmed = await Dialog.ConfirmAsync({
+                    title: I18n.T("confirm.uninstall.title"),
+                    body: I18n.T("confirm.uninstall.body"),
+                    confirmLabel: I18n.T("action.uninstall"),
+                    destructive: true,
+                });
+                if (!confirmed) {
+                    state.action = { status: "idle", id: null, error: null };
+                    fire();
+                    return;
+                }
+                await request("DELETE", `${base}?credentials=remove`);
+            }
+            state.action = { status: "idle", id: null, error: null };
+        } catch (error) {
+            state.action = { status: "failed", id, error: message(error) };
+        }
+        refreshInstalled();
+    }
+
+    function setTab(tab) {
+        if ((tab !== "marketplace" && tab !== "installed") || state.tab === tab) return;
+        state.tab = tab;
+        fire();
+        if (tab === "installed") refreshInstalled();
+        if (tab === "marketplace") refreshCatalog();
+    }
+
+    function setCategory(category) {
+        state.category = state.category === category ? null : category;
+        refreshCatalog();
+    }
+
+    function clearDetails() {
+        state.details = null;
+        state.detailsStatus = "idle";
+        fire();
+    }
+
+    function clearSearch() {
+        search.SetText("");
+        state.query = "";
+        refreshCatalog();
+    }
+
+    search.Changed.Connect((text) => {
+        state.query = text;
+        if (state.tab === "marketplace") refreshCatalog();
+    });
+    search.Submitted.Connect(() => {
+        if (state.tab === "marketplace") refreshCatalog();
+    });
 
     function open() {
         Dialog.Open("plugins");
-        if (state.status === "idle") {
-            refresh();
-        }
+        if (state.tab === "installed" && state.installed.status === "idle") refreshInstalled();
+        if (state.tab === "marketplace" && state.catalog.status === "idle") refreshCatalog();
     }
 
     const env = {
         I18n,
         Theme,
         state,
+        search,
         open,
-        refresh,
+        refreshInstalled,
+        refreshCatalog,
+        loadDetails,
+        clearDetails,
+        act,
         setTab,
+        setCategory,
+        clearSearch,
         version: () => changed.Version(),
     };
 
@@ -99,7 +215,7 @@ module.exports = plugin.defineWindow((ctx) => {
         title: I18n.T("title"),
         size: "large",
         render: (v) => {
-            const version = `${changed.Version()}|${state.tab}|${state.status}|${state.plugins.length}|${Theme.Current().id}|${I18n.Locale().id}`;
+            const version = `${changed.Version()}|${state.tab}|${state.installed.status}|${state.installed.items.length}|${state.catalog.status}|${state.catalog.items.length}|${state.detailsStatus}|${Theme.Current().id}|${I18n.Locale().id}`;
             return v.Memo("plugins-dialog", version, () => getView().render(env, v));
         },
     });

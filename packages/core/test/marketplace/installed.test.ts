@@ -67,7 +67,8 @@ describe("MarketplaceInstalled", () => {
       // A restart runs recover() before anything else: runtime state is gone, and the
       // interrupted uninstall is reported for the lifecycle to finish.
       const recovery = yield* installed.recover()
-      expect(recovery.uninstalling.map((plugin) => plugin.id)).toEqual([id])
+      expect(recovery.uninstalling.map((entry) => entry.plugin.id)).toEqual([id])
+      expect(recovery.uninstalling[0]?.credentials).toBe("keep")
       expect(recovery.active).toEqual([])
       expect((yield* installed.get(id))?.state).toBe("uninstalling")
       expect((yield* installed.get(id))?.active).toBe(false)
@@ -110,6 +111,23 @@ describe("MarketplaceInstalled", () => {
       expect(String(updated.version)).toBe("2.0.0")
       expect(yield* installed.permissions(id)).toEqual(["mcp.connect", "skills.use"])
       expect((yield* installed.list()).filter((plugin) => plugin.id === id)).toHaveLength(1)
+    }),
+  )
+
+  it.effect("refuses to change the publisher or overwrite an uninstalling record", () =>
+    Effect.gen(function* () {
+      const installed = yield* MarketplaceInstalled.Service
+      const id = "devify.zeta" as Marketplace.ID
+      yield* installed.record(manifest("devify.zeta"))
+
+      const changed = yield* installed
+        .record({ ...manifest("devify.zeta"), publisher: { id: "other", name: "Other" } })
+        .pipe(Effect.flip)
+      expect(changed).toBeInstanceOf(MarketplaceInstalled.PublisherChanged)
+
+      yield* installed.apply(id, { type: "uninstall" })
+      const locked = yield* installed.record(manifest("devify.zeta")).pipe(Effect.flip)
+      expect(locked).toBeInstanceOf(MarketplaceInstalled.Locked)
     }),
   )
 

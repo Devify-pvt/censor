@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1431170c-459f-4b8e-85ba-92eefbee5241",
-  "prevIds": ["b33c50b1-7948-438a-b974-af0b1064da16"],
+  "id": "07ed51f0-248e-489a-906b-eccc697eeea7",
+  "prevIds": ["1431170c-459f-4b8e-85ba-92eefbee5241"],
   "ddl": [
     {
       "name": "account_state",
@@ -1661,6 +1661,16 @@
       "default": null,
       "generated": null,
       "name": "operation_target",
+      "entityType": "columns",
+      "table": "marketplace_installed"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "operation_credentials",
       "entityType": "columns",
       "table": "marketplace_installed"
     },

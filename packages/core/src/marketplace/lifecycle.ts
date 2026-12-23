@@ -6,6 +6,7 @@ import { MarketplaceMcp } from "./capabilities/mcp.js"
 import { MarketplaceInstall } from "./install.js"
 import { MarketplaceInstalled } from "./installed.js"
 import { MarketplaceLifecycleState } from "./lifecycle-state.js"
+import { MarketplaceRecovery } from "./recovery.js"
 import { MarketplaceSignature } from "./signature.js"
 import { MarketplaceTrust } from "./trust.js"
 
@@ -25,6 +26,18 @@ export namespace MarketplaceLifecycle {
     { id: Schema.String, permissions: Schema.Array(Marketplace.Permission) },
   ) {}
 
+  /** The manifest never declared this permission, so granting it would exceed consent. */
+  export class PermissionUndeclared extends Schema.TaggedError<PermissionUndeclared>()(
+    "MarketplaceLifecyclePermissionUndeclared",
+    { id: Schema.String, permission: Marketplace.Permission },
+  ) {}
+
+  /** Revoking a permission needs the plugin inactive, so no running capability keeps it. */
+  export class PermissionActive extends Schema.TaggedError<PermissionActive>()(
+    "MarketplaceLifecyclePermissionActive",
+    { id: Schema.String, permission: Marketplace.Permission },
+  ) {}
+
   export type Error =
     | MarketplaceInstall.Error
     | MarketplaceMcp.Inactive
@@ -34,6 +47,8 @@ export namespace MarketplaceLifecycle {
     | MarketplaceLifecycleState.Illegal
     | NotInstalled
     | PermissionMissing
+    | PermissionUndeclared
+    | PermissionActive
 
   /** The installer request; capability initialization belongs to this service, not the caller. */
   export type Request = Omit<MarketplaceInstall.Request, "initialize">
@@ -56,6 +71,12 @@ export namespace MarketplaceLifecycle {
     readonly uninstall: (id: Marketplace.ID, options?: UninstallOptions) => Effect.Effect<void, Error>
     /** The lifecycle of an installed plugin, derived from its record and journal. */
     readonly lifecycle: (id: Marketplace.ID) => Effect.Effect<MarketplaceLifecycleState.Lifecycle | undefined>
+    /** The wire view of one installed plugin: record, lifecycle and in-flight operation. */
+    readonly status: (id: Marketplace.ID) => Effect.Effect<Marketplace.Status | undefined>
+    /** Grants one permission the manifest declares, audited. */
+    readonly grant: (id: Marketplace.ID, permission: Marketplace.Permission) => Effect.Effect<Marketplace.Installed, Error>
+    /** Revokes one permission; the plugin must be inactive first. Audited. */
+    readonly revoke: (id: Marketplace.ID, permission: Marketplace.Permission) => Effect.Effect<Marketplace.Installed, Error>
     /** Reconciles interrupted operations and rebuilds runtime registrations after a restart. */
     readonly recover: () => Effect.Effect<void>
   }
@@ -74,6 +95,7 @@ export namespace MarketplaceLifecycle {
       const install = yield* MarketplaceInstall.Service
       const mcp = yield* MarketplaceMcp.Service
       const trust = yield* MarketplaceTrust.Service
+      const recovery = yield* MarketplaceRecovery.Service
       const locks = KeyedMutex.makeUnsafe<Marketplace.ID>()
 
       const require = (id: Marketplace.ID) =>
@@ -246,44 +268,25 @@ export namespace MarketplaceLifecycle {
           Effect.gen(function* () {
             const record = yield* installed.get(id)
             if (!record) return
+            const policy = options?.credentials ?? "remove"
             const state = yield* lifecycleOf(record)
-            if (state._tag !== "Uninstalling")
+            if (state._tag !== "Uninstalling") {
               yield* MarketplaceLifecycleState.transition(state, { type: "uninstall" })
+              // Persisted before anything is removed, so recovery follows the same policy.
+              yield* installed.beginUninstall(id, policy)
+              yield* installed.apply(id, { type: "uninstall" })
+            }
             yield* mcp.deactivate(id).pipe(Effect.ignore)
-            if ((options?.credentials ?? "remove") === "remove") yield* mcp.purge(id).pipe(Effect.ignore)
+            if (policy === "remove") yield* mcp.purge(id).pipe(Effect.ignore)
             yield* install.uninstall(id)
           }),
         )
       })
 
       const recover: Interface["recover"] = Effect.fn("MarketplaceLifecycle.recover")(function* () {
-        const snapshot = yield* installed.recover()
-        // Finish interrupted uninstalls. Recovery keeps credentials: the original policy is
-        // gone with the process, and deleting them silently would not be recoverable.
-        for (const record of snapshot.uninstalling) {
-          yield* locks.withLock(record.id)(
-            Effect.gen(function* () {
-              yield* mcp.deactivate(record.id).pipe(Effect.ignore)
-              yield* install.uninstall(record.id).pipe(Effect.ignore)
-            }),
-          )
-        }
-        const broken = yield* install.recover()
-        for (const id of broken) {
-          yield* installed
-            .apply(id, { type: "fail", error: "The plugin files are missing after a restart." })
-            .pipe(Effect.ignore)
-        }
-        // Interrupted updates: the record is the committed truth; activation is rebuilt below.
-        for (const entry of snapshot.updating) {
-          yield* locks.withLock(entry.id)(
-            Effect.gen(function* () {
-              yield* installed.endUpdate(entry.id)
-              yield* installed.note(entry.id, "update.recovered", { target: entry.target ?? "" })
-            }),
-          )
-        }
-        // Runtime registrations never survive a restart: rebuild the ones that were active.
+        const snapshot = yield* recovery.recover()
+        // Runtime registrations never survive a restart: rebuild the ones that were active in
+        // this Location. Failures mark the plugin failed instead of blocking the whole recovery.
         for (const record of snapshot.active) {
           yield* locks.withLock(record.id)(
             Effect.gen(function* () {
@@ -311,6 +314,49 @@ export namespace MarketplaceLifecycle {
           if (!record) return undefined
           return yield* lifecycleOf(record)
         }),
+        status: Effect.fn("MarketplaceLifecycle.status")(function* (id) {
+          const record = yield* installed.get(id)
+          if (!record) return undefined
+          const journal = yield* installed.journal(id)
+          const current = yield* lifecycleOf(record)
+          return {
+            plugin: record,
+            lifecycle: current._tag,
+            ...(journal
+              ? {
+                  operation: {
+                    kind: journal.operation ?? "operation",
+                    ...(journal.from ? { from: journal.from as Marketplace.Version } : {}),
+                    ...(journal.target ? { target: journal.target as Marketplace.Version } : {}),
+                    ...(journal.credentials ? { credentials: journal.credentials } : {}),
+                  },
+                }
+              : {}),
+          } as Marketplace.Status
+        }),
+        grant: Effect.fn("MarketplaceLifecycle.grant")(function* (id, permission) {
+          return yield* locks.withLock(id)(
+            Effect.gen(function* () {
+              yield* require(id)
+              const manifest = yield* installed.manifest(id)
+              if (!manifest?.permissions.includes(permission))
+                return yield* new PermissionUndeclared({ id, permission })
+              yield* installed.grant(id, permission)
+              return yield* require(id)
+            }),
+          )
+        }),
+        revoke: Effect.fn("MarketplaceLifecycle.revoke")(function* (id, permission) {
+          return yield* locks.withLock(id)(
+            Effect.gen(function* () {
+              const record = yield* require(id)
+              if (record.active)
+                return yield* new PermissionActive({ id, permission })
+              yield* installed.revoke(id, permission)
+              return yield* require(id)
+            }),
+          )
+        }),
         recover,
       })
     }),
@@ -319,6 +365,12 @@ export namespace MarketplaceLifecycle {
   export const node = makeLocationNode({
     service: Service,
     layer,
-    deps: [MarketplaceInstall.node, MarketplaceMcp.node, MarketplaceInstalled.node, MarketplaceTrust.node],
+    deps: [
+      MarketplaceInstall.node,
+      MarketplaceMcp.node,
+      MarketplaceInstalled.node,
+      MarketplaceTrust.node,
+      MarketplaceRecovery.node,
+    ],
   })
 }

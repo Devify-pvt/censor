@@ -33,6 +33,7 @@ import { LocationLifecycle } from "./location-lifecycle.js"
 import { FileAccess } from "./file-access.js"
 import { ModelResolver } from "./model-resolver.js"
 import { Mcp } from "./mcp/index.js"
+import { MarketplaceLifecycle } from "./marketplace/lifecycle.js"
 import { Permission } from "./permission.js"
 import { Plugin } from "./plugin.js"
 import { PluginHooks } from "./plugin/hooks.js"
@@ -106,6 +107,7 @@ const nodes = [
   FileWrite.node,
   Formatter.node,
   Mcp.node,
+  MarketplaceLifecycle.node,
   Permission.node,
   Tool.node,
   CodeModeSnapshotSweep.node,

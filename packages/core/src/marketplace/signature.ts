@@ -1,4 +1,5 @@
-import { verify as cryptoVerify } from "node:crypto"
+import { Marketplace } from "@opencode/schema/marketplace"
+import { createHash, verify as cryptoVerify } from "node:crypto"
 import { Effect, Schema } from "effect"
 
 /**
@@ -8,28 +9,11 @@ import { Effect, Schema } from "effect"
  */
 export namespace MarketplaceSignature {
   /** One trusted publisher key. A key is revoked by setting `revoked` to a timestamp. */
-  export interface Key extends Schema.Schema.Type<typeof Key> {}
-  export const Key = Schema.Struct({
-    publisher: Schema.String,
-    keyID: Schema.String,
-    /** Ed25519 public key, SPKI PEM or base64 SPKI DER. */
-    publicKey: Schema.String,
-    revoked: Schema.Number.pipe(Schema.optional),
-  }).annotate({ identifier: "Marketplace.SignatureKey" })
+  export interface Key extends Marketplace.SignatureKey {}
+  export const Key = Marketplace.SignatureKey
 
-  export interface Signature extends Schema.Schema.Type<typeof Signature> {}
-  export const Signature = Schema.Struct({
-    publisher: Schema.String,
-    keyID: Schema.String,
-    /**
-     * The publisher's Ed25519 public key, SPKI PEM or base64 SPKI DER. It is only offered for an
-     * unknown key: a key stored in the trust store always wins, so this can never override a
-     * trusted or revoked key. It is persisted only after the user confirms it.
-     */
-    publicKey: Schema.String.pipe(Schema.optional),
-    /** Base64 Ed25519 signature. */
-    signature: Schema.String,
-  }).annotate({ identifier: "Marketplace.Signature" })
+  export interface Signature extends Marketplace.Signature {}
+  export const Signature = Marketplace.Signature
 
   export class Invalid extends Schema.TaggedError<Invalid>()("MarketplaceSignatureInvalid", {
     publisher: Schema.String,
@@ -45,6 +29,8 @@ export namespace MarketplaceSignature {
   export class Untrusted extends Schema.TaggedError<Untrusted>()("MarketplaceSignatureUntrusted", {
     publisher: Schema.String,
     keyID: Schema.String,
+    /** SHA-256 of the key the package offered, when it offered one. */
+    fingerprint: Schema.String.pipe(Schema.optional),
   }) {}
 
   export class Downgrade extends Schema.TaggedError<Downgrade>()("MarketplaceSignatureDowngrade", {
@@ -78,6 +64,9 @@ export namespace MarketplaceSignature {
 
   const decodeKey = (publicKey: string) =>
     publicKey.includes("BEGIN PUBLIC KEY") ? publicKey : Buffer.from(publicKey, "base64")
+
+  /** SHA-256 of the public key string, lowercase hex. Identifies a key in confirmation prompts. */
+  export const fingerprint = (publicKey: string) => createHash("sha256").update(publicKey).digest("hex")
 
   export const verify = Effect.fn("MarketplaceSignature.verify")(function* (input: {
     readonly manifest: unknown
@@ -124,7 +113,11 @@ export namespace MarketplaceSignature {
     if (!known) {
       const confirmed = input.confirm ? yield* input.confirm(offered) : false
       if (!confirmed)
-        return yield* new Untrusted({ publisher: input.signature.publisher, keyID: input.signature.keyID })
+        return yield* new Untrusted({
+          publisher: input.signature.publisher,
+          keyID: input.signature.keyID,
+          fingerprint: fingerprint(offered.publicKey),
+        })
     }
 
     const valid = yield* Effect.try({

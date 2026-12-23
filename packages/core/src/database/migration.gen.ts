@@ -81,6 +81,7 @@ import m78 from "./migration/20261218030000_session_doorbell.js"
 import m79 from "./migration/20261223080922_curvy_joshua_kane.js"
 import m80 from "./migration/20261223092826_swift_senator_kelly.js"
 import m81 from "./migration/20261223143628_marketplace_lifecycle.js"
+import m82 from "./migration/20261223151141_marketplace_operation_policy.js"
 
 export const migrations = [
   m00,
@@ -165,4 +166,5 @@ export const migrations = [
   m79,
   m80,
   m81,
+  m82,
 ] satisfies DatabaseMigration.Migration[]

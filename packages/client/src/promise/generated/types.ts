@@ -370,6 +370,43 @@ export type McpAppCallResult = {
 
 export type PtyTicketConnectToken = { ticket: string; expires_in: number }
 
+export type MarketplaceCategoryID = string
+
+export type MarketplaceID = string
+
+export type MarketplacePublisher = { id: string; name: string; verified?: boolean }
+
+export type MarketplaceVersion = string
+
+export type MarketplacePlatform = "windows" | "macos" | "linux" | "wasm"
+
+export type MarketplacePermission =
+  | "mcp.connect"
+  | "skills.use"
+  | "agents.use"
+  | "rules.use"
+  | "hooks.use"
+  | "secrets.use"
+
+export type MarketplaceDocumentation = { homepage?: string; readme?: string; changelog?: string }
+
+export type MarketplaceState = "enabled" | "disabled" | "failed" | "uninstalling"
+
+export type MarketplaceLifecycle = "Installed" | "Enabled" | "Active" | "Failed" | "Updating" | "Uninstalling"
+
+export type MarketplaceTrustKey = {
+  publisherID: string
+  publisherName: string
+  keyID: string
+  publicKey: string
+  fingerprint: string
+  status: "trusted" | "revoked"
+  source: "user" | "marketplace" | "admin"
+  timeCreated: number | "Infinity" | "-Infinity" | "NaN"
+  timeRevoked?: number | "Infinity" | "-Infinity" | "NaN"
+  timeUpdated: number | "Infinity" | "-Infinity" | "NaN"
+}
+
 export type CredentialKey = { type: "key"; key: string; metadata?: { [x: string]: JsonValue } }
 
 export type ProjectVcs = string
@@ -491,28 +528,6 @@ export type MachineUpdateState = "downloading" | "draining" | "restarting" | "up
 export type MachineFileTicket = { url: string; expires?: number | undefined }
 
 export type MachineFileEntry = { path: string; type: "file" | "directory" }
-
-export type MarketplaceCategoryID = string
-
-export type MarketplaceID = string
-
-export type MarketplacePublisher = { id: string; name: string; verified?: boolean }
-
-export type MarketplaceVersion = string
-
-export type MarketplacePlatform = "windows" | "macos" | "linux" | "wasm"
-
-export type MarketplacePermission =
-  | "mcp.connect"
-  | "skills.use"
-  | "agents.use"
-  | "rules.use"
-  | "hooks.use"
-  | "secrets.use"
-
-export type MarketplaceDocumentation = { homepage?: string; readme?: string; changelog?: string }
-
-export type MarketplaceState = "enabled" | "disabled" | "failed" | "uninstalling"
 
 export type PushSettings = { paused: boolean; until?: number }
 
@@ -1127,6 +1142,39 @@ export type McpResourceCatalog = { resources: Array<McpResource>; templates: Arr
 
 export type McpResourceContent = { server: string; uri: string; contents: Array<McpResourceContentPart> }
 
+export type MarketplaceCategory = { id: MarketplaceCategoryID; name: string; description?: string; order: number }
+
+export type MarketplaceOperation = {
+  kind: string
+  from?: MarketplaceVersion
+  target?: MarketplaceVersion
+  credentials?: "keep" | "remove"
+}
+
+export type MarketplaceVersionInfo = {
+  version: MarketplaceVersion
+  minCensorVersion: MarketplaceVersion
+  platforms: Array<MarketplacePlatform>
+  permissions: Array<MarketplacePermission>
+  checksum?: string
+  downloadUrl?: string
+  changelog?: string
+  publishedAt?: number | "Infinity" | "-Infinity" | "NaN"
+}
+
+export type MarketplaceInstalled = {
+  id: MarketplaceID
+  version: MarketplaceVersion
+  name: string
+  publisher: MarketplacePublisher
+  state: MarketplaceState
+  error?: string
+  active?: boolean
+  permissions: Array<MarketplacePermission>
+  timeInstalled: number | "Infinity" | "-Infinity" | "NaN"
+  timeUpdated: number | "Infinity" | "-Infinity" | "NaN"
+}
+
 export type Project = {
   id: ProjectID
   canonical: AbsolutePath
@@ -1375,31 +1423,6 @@ export type MachineUpdateResult = {
   state: MachineUpdateState
   runningProcesses?: number
   activeForwards?: number
-}
-
-export type MarketplaceCategory = { id: MarketplaceCategoryID; name: string; description?: string; order: number }
-
-export type MarketplaceVersionInfo = {
-  version: MarketplaceVersion
-  minCensorVersion: MarketplaceVersion
-  platforms: Array<MarketplacePlatform>
-  permissions: Array<MarketplacePermission>
-  checksum?: string
-  downloadUrl?: string
-  changelog?: string
-  publishedAt?: number | "Infinity" | "-Infinity" | "NaN"
-}
-
-export type MarketplaceInstalled = {
-  id: MarketplaceID
-  version: MarketplaceVersion
-  name: string
-  publisher: MarketplacePublisher
-  state: MarketplaceState
-  error?: string
-  permissions: Array<MarketplacePermission>
-  timeInstalled: number | "Infinity" | "-Infinity" | "NaN"
-  timeUpdated: number | "Infinity" | "-Infinity" | "NaN"
 }
 
 export type PushDeviceSettings = { default: PushLevel }
@@ -2765,6 +2788,25 @@ export type CredentialValue = CredentialOAuth | CredentialKey | CredentialExtern
 
 export type ConnectionInfo = ConnectionCredentialInfo | ConnectionEnvInfo
 
+export type MarketplaceSummary = {
+  id: MarketplaceID
+  name: string
+  description: string
+  logo?: string
+  category: MarketplaceCategoryID
+  publisher: MarketplacePublisher
+  tags?: Array<string>
+  featured?: boolean
+  rating?: number | "Infinity" | "-Infinity" | "NaN"
+  latest: MarketplaceVersionInfo
+}
+
+export type MarketplaceStatus = {
+  plugin: MarketplaceInstalled
+  lifecycle: MarketplaceLifecycle
+  operation?: MarketplaceOperation
+}
+
 export type PtyCreated = {
   id: EventID
   created: number
@@ -2862,19 +2904,6 @@ export type ArtifactContent = {
 }
 
 export type MachineInfo = { id: string; status: MachineStatus }
-
-export type MarketplaceSummary = {
-  id: MarketplaceID
-  name: string
-  description: string
-  logo?: string
-  category: MarketplaceCategoryID
-  publisher: MarketplacePublisher
-  tags?: Array<string>
-  featured?: boolean
-  rating?: number | "Infinity" | "-Infinity" | "NaN"
-  latest: MarketplaceVersionInfo
-}
 
 export type PushDevice = {
   id: PushDeviceID
@@ -3389,6 +3418,12 @@ export type CredentialEntry = {
   value: CredentialValue
 }
 
+export type MarketplaceDetails = {
+  plugin: MarketplaceSummary
+  versions: Array<MarketplaceVersionInfo>
+  documentation?: MarketplaceDocumentation
+}
+
 export type ExperimentalJobUpdated = {
   id: EventID
   created: number
@@ -3401,12 +3436,6 @@ export type ExperimentalJobUpdated = {
 export type FormFields1 = [FormField1, ...Array<FormField1>]
 
 export type SpacePage = SpaceSnapshot | SpaceDelta
-
-export type MarketplaceDetails = {
-  plugin: MarketplaceSummary
-  versions: Array<MarketplaceVersionInfo>
-  documentation?: MarketplaceDocumentation
-}
 
 export type PushInfo = { settings: PushSettings; devices: Array<PushDevice>; sessions: { [x: string]: PushBell } }
 
@@ -3980,6 +4009,45 @@ export type McpServerNotFoundError = {
 }
 export const isMcpServerNotFoundError = (value: unknown): value is McpServerNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "McpServerNotFoundError"
+
+export type MarketplaceTrustError = {
+  readonly _tag: "MarketplaceTrustError"
+  readonly publisher: string
+  readonly keyID?: string | undefined
+  readonly message: string
+}
+export const isMarketplaceTrustError = (value: unknown): value is MarketplaceTrustError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "MarketplaceTrustError"
+
+export type MarketplaceNotFoundError = {
+  readonly _tag: "MarketplaceNotFoundError"
+  readonly pluginID: string
+  readonly message: string
+}
+export const isMarketplaceNotFoundError = (value: unknown): value is MarketplaceNotFoundError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "MarketplaceNotFoundError"
+
+export type MarketplaceOperationError = {
+  readonly _tag: "MarketplaceOperationError"
+  readonly pluginID: string
+  readonly operation?: string | undefined
+  readonly message: string
+}
+export const isMarketplaceOperationError = (value: unknown): value is MarketplaceOperationError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "MarketplaceOperationError"
+
+export type MarketplaceConfirmationRequiredError = {
+  readonly _tag: "MarketplaceConfirmationRequiredError"
+  readonly publisher: string
+  readonly keyID: string
+  readonly fingerprint: string
+  readonly message: string
+}
+export const isMarketplaceConfirmationRequiredError = (value: unknown): value is MarketplaceConfirmationRequiredError =>
+  typeof value === "object" &&
+  value !== null &&
+  "_tag" in value &&
+  value["_tag"] === "MarketplaceConfirmationRequiredError"
 
 export type ProjectNotFoundError = {
   readonly _tag: "ProjectNotFoundError"
@@ -5126,6 +5194,143 @@ export type ExperimentalMcpClientTokenInput = {
 
 export type ExperimentalMcpClientTokenOutput = { location: LocationPublicRef; data: PtyTicketConnectToken }
 
+export type ExperimentalServerMarketplaceCategoriesInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplaceCategoriesOutput = Array<MarketplaceCategory>
+
+export type ExperimentalServerMarketplaceSearchInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly query?: string | undefined
+  readonly category?: string | undefined
+  readonly limit?: number | undefined
+}
+
+export type ExperimentalServerMarketplaceSearchOutput = Array<MarketplaceSummary>
+
+export type ExperimentalServerMarketplaceDetailsInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplaceDetailsOutput = MarketplaceDetails | null
+
+export type ExperimentalServerMarketplaceInstalledInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplaceInstalledOutput = Array<MarketplaceStatus>
+
+export type ExperimentalServerMarketplaceStatusInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplaceStatusOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplaceOperationInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplaceOperationOutput = {
+  data: { lifecycle: MarketplaceLifecycle; operation?: MarketplaceOperation | null }
+}["data"]
+
+export type ExperimentalServerMarketplaceInstallInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly manifest: JsonValue
+  readonly files: { readonly [x: string]: string }
+  readonly checksums?: { readonly [x: string]: string } | null | undefined
+  readonly signature?:
+    | { readonly publisher: string; readonly keyID: string; readonly publicKey?: string; readonly signature: string }
+    | null
+    | undefined
+  readonly consent: boolean
+  readonly confirmPublisher?: boolean | null | undefined
+}
+
+export type ExperimentalServerMarketplaceInstallOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplaceUpdateInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly manifest: JsonValue
+  readonly files: { readonly [x: string]: string }
+  readonly checksums?: { readonly [x: string]: string } | null | undefined
+  readonly signature?:
+    | { readonly publisher: string; readonly keyID: string; readonly publicKey?: string; readonly signature: string }
+    | null
+    | undefined
+  readonly consent: boolean
+  readonly confirmPublisher?: boolean | null | undefined
+}
+
+export type ExperimentalServerMarketplaceUpdateOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplaceEnableInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplaceEnableOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplaceDisableInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplaceDisableOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplaceUninstallInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly credentials?: "keep" | "remove" | undefined
+}
+
+export type ExperimentalServerMarketplaceUninstallOutput = void
+
+export type ExperimentalServerMarketplacePermissionGrantInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly permission: "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+}
+
+export type ExperimentalServerMarketplacePermissionGrantOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplacePermissionRevokeInput = {
+  readonly pluginID: string
+  readonly permission: "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePermissionRevokeOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplacePublishersInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePublishersOutput = Array<MarketplaceTrustKey>
+
+export type ExperimentalServerMarketplacePublisherTrustInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly publisherID: string
+  readonly publisherName: string
+  readonly keyID: string
+  readonly publicKey: string
+  readonly restore?: boolean | undefined
+}
+
+export type ExperimentalServerMarketplacePublisherTrustOutput = MarketplaceTrustKey
+
+export type ExperimentalServerMarketplacePublisherRevokeInput = {
+  readonly keyID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePublisherRevokeOutput = void
+
 export type CredentialListOutput = { data: Array<CredentialEntry> }["data"]
 
 export type CredentialCreateInput = {
@@ -5777,34 +5982,6 @@ export type ExperimentalMachineFileReadOutput = globalThis.Uint8Array
 export type ExperimentalMachineFileListInput = { readonly path: string }
 
 export type ExperimentalMachineFileListOutput = { data: Array<MachineFileEntry> }["data"]
-
-export type ExperimentalMarketplaceCategoriesInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-}
-
-export type ExperimentalMarketplaceCategoriesOutput = Array<MarketplaceCategory>
-
-export type ExperimentalMarketplaceSearchInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly query?: string | undefined
-  readonly category?: string | undefined
-  readonly limit?: number | undefined
-}
-
-export type ExperimentalMarketplaceSearchOutput = Array<MarketplaceSummary>
-
-export type ExperimentalMarketplaceDetailsInput = {
-  readonly pluginID: string
-  readonly location?: { readonly directory?: string | undefined } | undefined
-}
-
-export type ExperimentalMarketplaceDetailsOutput = MarketplaceDetails | null
-
-export type ExperimentalMarketplaceInstalledInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-}
-
-export type ExperimentalMarketplaceInstalledOutput = Array<MarketplaceInstalled>
 
 export type ExperimentalPushGetOutput = { data: PushInfo }["data"]
 

@@ -318,13 +318,13 @@ describe("MarketplaceInstall", () => {
         yield* Effect.promise(() => fs.mkdir(path.join(pluginRoot, "2.0.0"), { recursive: true }))
         // A crashed same-version reinstall: the recorded version was moved aside.
         yield* Effect.promise(() => fs.rename(path.join(pluginRoot, "1.0.0"), path.join(pluginRoot, "1.0.0.previous-crash")))
-        // A plugin directory whose record is gone.
+        // A plugin directory whose record is gone is left alone: recovery never deletes unknown files.
         yield* Effect.promise(() => fs.mkdir(path.join(plugins, "devify.orphan", "1.0.0"), { recursive: true }))
 
         expect(yield* installer.recover()).toEqual([])
         expect(yield* Effect.promise(() => fs.readdir(pluginRoot))).toEqual(["1.0.0"])
         expect(yield* Effect.promise(() => fs.readFile(path.join(pluginRoot, "1.0.0", "logo.png"), "utf8"))).toBe("logo")
-        expect(yield* Effect.promise(() => fs.readdir(plugins))).toEqual(["devify.test"])
+        expect((yield* Effect.promise(() => fs.readdir(plugins))).sort()).toEqual(["devify.orphan", "devify.test"])
         expect(String((yield* installed.get(record.id))?.version)).toBe("1.0.0")
       }),
     ),
