@@ -8,6 +8,7 @@ import { Global } from "@opencode/util/global"
 import { Context, Effect, Exit, Layer, Schema } from "effect"
 import { MarketplaceInstalled } from "./installed.js"
 import { MarketplacePackage } from "./package.js"
+import { MarketplaceSignature } from "./signature.js"
 
 /** The step a failure happened in; a failed install never reports a later phase. */
 export const Phase = Schema.Literals(["validate", "consent", "stage", "commit", "record", "initialize", "uninstall"]).annotate({
@@ -20,10 +21,12 @@ export class Failed extends Schema.TaggedError<Failed>()("MarketplaceInstallFail
   phase: Phase,
   message: Schema.String,
 }) {}
-export type Error = Failed | MarketplacePackage.Invalid
+export type Error = Failed | MarketplacePackage.Invalid | MarketplaceSignature.Error
 
 export interface Request {
   readonly source: MarketplacePackage.Source
+  /** Publisher trust, downgrade protection and whether a signature is mandatory. */
+  readonly trust?: MarketplacePackage.Options
   /** Asks the user to accept the manifest's permissions. A declined install changes nothing. */
   readonly consent: (manifest: Marketplace.Manifest) => Effect.Effect<boolean>
   /** Registers the plugin's capabilities; a failure rolls the whole install back. */
@@ -69,7 +72,7 @@ const build = (root: Effect.Effect<string, never, Global.Service>) =>
         io(id, phase, `remove ${target}`, () => fs.rm(target, { recursive: true, force: true }))
 
       const install: Interface["install"] = Effect.fn("MarketplaceInstall.install")(function* (request) {
-        const pkg = yield* MarketplacePackage.validate(request.source)
+        const pkg = yield* MarketplacePackage.validate(request.source, request.trust)
         const id = pkg.manifest.id
         const version = pkg.manifest.version
         if (!(yield* request.consent(pkg.manifest)))
