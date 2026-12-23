@@ -107,6 +107,11 @@ describe("ConfigNormalize", () => {
     expect(result.agents?.reviewer?.system).toBe("Use V2")
   })
 
+  test("keeps the marketplace catalog settings", () => {
+    const result = decoded({ marketplace: { url: "http://127.0.0.1:1234", ttl: 0 } })
+    expect(result.marketplace).toEqual({ url: "http://127.0.0.1:1234", ttl: 0 })
+  })
+
   test("canonicalizes transformed native values through decode then encode", () => {
     const result = normalized({ warming: { interval: "4 minutes", duration: "30 minutes" } })
     expect(result.encoded.warming).toEqual({ interval: "240000 millis", duration: "1800000 millis" })

@@ -1,5 +1,6 @@
 import { Flag } from "@opencode/core/flag"
 import { App } from "@opencode/core/app"
+import { Config } from "@opencode/core/config"
 import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
 import { MarketplaceLifecycle } from "@opencode/core/marketplace/lifecycle"
 import { MarketplacePackage } from "@opencode/core/marketplace/package"
@@ -242,10 +243,16 @@ export const makeMarketplace = Effect.gen(function* () {
 
   // The catalog is a cache of the remote marketplace: refresh first (the TTL and a failed
   // refresh both keep the cached copy), so the desktop is never served an empty first run.
+  // The request's config is the documented source of the catalog URL and its freshness.
   const catalog = <A, E>(use: (registry: MarketplaceRegistry.Interface) => Effect.Effect<A, E>) =>
     Effect.gen(function* () {
       const registry = yield* MarketplaceRegistry.Service
-      yield* registry.refresh()
+      const config = yield* Config.Service
+      const marketplace = Config.latest(yield* config.entries(), "marketplace")
+      yield* registry.refresh({
+        ...(marketplace?.url === undefined ? {} : { url: marketplace.url }),
+        ...(marketplace?.ttl === undefined ? {} : { ttl: marketplace.ttl }),
+      })
       return yield* use(registry)
     })
 

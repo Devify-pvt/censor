@@ -1,4 +1,4 @@
-import { describe, expect, setDefaultTimeout } from "bun:test"
+import { afterAll, describe, expect, setDefaultTimeout } from "bun:test"
 import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -111,7 +111,11 @@ interface Server {
 // The route context satisfies the services a test body may use; Effect v4 keeps the requirement
 // union invariant, so the harness accepts the body as-is and the built context discharges it.
 const withServer = <A>(
-  options: { readonly flag?: boolean; readonly password?: string },
+  options: {
+    readonly flag?: boolean
+    readonly password?: string
+    readonly marketplace?: { readonly url?: string; readonly ttl?: number }
+  },
   body: (server: Server) => Effect.Effect<A, any, any>,
 ): Effect.Effect<A, never, never> =>
   Effect.gen(function* () {
@@ -130,7 +134,10 @@ const withServer = <A>(
         database: { path: path.join(tmp.path, "opencode.db") },
         config: {
           directory: config,
-          content: JSON.stringify({ experimental: { plugin_marketplace: options.flag ?? true } }),
+          content: JSON.stringify({
+            experimental: { plugin_marketplace: options.flag ?? true },
+            ...(options.marketplace ? { marketplace: options.marketplace } : {}),
+          }),
         },
         models: { fetch: false },
         fs: { filewatcher: false },
@@ -197,6 +204,39 @@ const call = (
 
 const seed = (trust: MarketplaceTrust.Interface, pair: ReturnType<typeof keypair>, keyID = "k1") =>
   trust.trust({ publisherID: "devify", publisherName: "Devify", keyID, publicKey: pem(pair.publicKey) })
+
+// The upstream marketplace the server is configured to read, served locally so the test
+// proves the config's URL reaches the registry instead of the compiled-in default.
+const version = {
+  version: "1.0.0",
+  minCensorVersion: "2.6.5",
+  platforms: ["windows"],
+  permissions: [],
+}
+const catalog = {
+  categories: [],
+  plugins: [
+    {
+      plugin: {
+        id: "devify.configured",
+        name: "Configured plugin",
+        description: "Served by the configured catalog.",
+        category: "development",
+        publisher: { id: "devify", name: "Devify" },
+        latest: version,
+      },
+      versions: [version],
+    },
+  ],
+}
+const catalogServer = Bun.serve({
+  port: 0,
+  fetch(request) {
+    if (new URL(request.url).pathname !== "/v1/catalog.json") return new Response("not found", { status: 404 })
+    return Response.json(catalog)
+  },
+})
+afterAll(() => catalogServer.stop(true))
 
 describe("Marketplace API", () => {
   it.live("requires authentication and honors the plugin_marketplace flag", () =>
@@ -417,6 +457,17 @@ describe("Marketplace API", () => {
         expect((yield* server.installed.audit(stale)).map((entry) => entry.action)).toContain("uninstall")
         // Repeated recovery is a no-op.
         yield* server.recover()
+      }),
+    ))
+
+  it.live("serves the catalog at the URL configured in marketplace.url", () =>
+    withServer({ marketplace: { url: `http://127.0.0.1:${catalogServer.port}`, ttl: 0 } }, (server) =>
+      Effect.gen(function* () {
+        const search = yield* call(server, "GET", "/api/experimental/marketplace/plugins")
+        expect(search.status).toBe(200)
+        expect(search.body.map((entry: { id: string }) => entry.id)).toEqual(["devify.configured"])
+        const details = yield* call(server, "GET", "/api/experimental/marketplace/plugins/devify.configured")
+        expect(details.body.plugin.name).toBe("Configured plugin")
       }),
     ))
 

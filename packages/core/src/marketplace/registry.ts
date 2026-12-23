@@ -37,8 +37,11 @@ export interface Interface {
   readonly details: (id: Marketplace.ID) => Effect.Effect<Marketplace.Details | undefined>
   /** Replaces the cached catalog in one transaction. */
   readonly replace: (catalog: Catalog, options?: { url?: string; etag?: string }) => Effect.Effect<void>
-  /** Fetches the catalog when the cache is stale, keeping the cached copy when the fetch fails. */
-  readonly refresh: (options?: { force?: boolean }) => Effect.Effect<void>
+  /**
+   * Fetches the catalog when the cache is stale, keeping the cached copy when the fetch fails.
+   * `url` and `ttl` override the service's own: the request's config is the documented source.
+   */
+  readonly refresh: (options?: { force?: boolean; url?: string; ttl?: number }) => Effect.Effect<void>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/MarketplaceRegistry") {}
@@ -164,12 +167,14 @@ export function make(options: Options = {}) {
         }),
         replace,
         refresh: Effect.fn("MarketplaceRegistry.refresh")(function* (input) {
+          const target = input?.url ?? url
+          const maxAge = input?.ttl ?? ttl
           const sync = (yield* kv.get(SYNC_KEY)) as Sync | undefined
-          const same = sync?.url === url
-          if (!input?.force && same && Date.now() - sync.fetchedAt < ttl) return
+          const same = sync?.url === target
+          if (!input?.force && same && Date.now() - sync.fetchedAt < maxAge) return
           const response = yield* Effect.tryPromise({
             try: () =>
-              fetchFn(`${url}/v1/catalog.json`, {
+              fetchFn(`${target}/v1/catalog.json`, {
                 headers: { accept: "application/json", ...(same && sync.etag ? { "if-none-match": sync.etag } : {}) },
               }),
             catch: (error) => (error instanceof Error ? error : new Error(String(error))),
@@ -196,7 +201,7 @@ export function make(options: Options = {}) {
             yield* Effect.logWarning("marketplace catalog is malformed; keeping the cached catalog")
             return
           }
-          yield* replace(decoded.success, { etag: response.headers.get("etag") ?? undefined })
+          yield* replace(decoded.success, { url: target, etag: response.headers.get("etag") ?? undefined })
         }),
       })
     }),
