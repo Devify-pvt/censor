@@ -1,0 +1,80 @@
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { Timestamps } from "../database/schema.sql.js"
+import type { Marketplace } from "@opencode/schema/marketplace"
+
+export const CategoryTable = sqliteTable("marketplace_category", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  description: text(),
+  position: integer().notNull().default(0),
+  ...Timestamps,
+})
+
+// The cached catalog card. Searchable columns are denormalized from `summary` so search and
+// category filters stay plain SQLite queries (no JSON functions, SQLite 3.39.4 compatible).
+export const PluginTable = sqliteTable(
+  "marketplace_plugin",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    description: text().notNull(),
+    category: text().notNull(),
+    publisher_id: text().notNull(),
+    publisher_name: text().notNull(),
+    publisher_verified: integer({ mode: "boolean" }).notNull().default(false),
+    featured: integer({ mode: "boolean" }).notNull().default(false),
+    summary: text({ mode: "json" }).$type<Marketplace.Summary>().notNull(),
+    ...Timestamps,
+  },
+  (table) => [index("marketplace_plugin_category_idx").on(table.category)],
+)
+
+export const VersionTable = sqliteTable(
+  "marketplace_version",
+  {
+    plugin_id: text().notNull(),
+    version: text().notNull(),
+    info: text({ mode: "json" }).$type<Marketplace.VersionInfo>().notNull(),
+    ...Timestamps,
+  },
+  (table) => [primaryKey({ columns: [table.plugin_id, table.version] })],
+)
+
+// One row per installed plugin. `state` is the lifecycle state; `manifest` keeps the exact
+// manifest the user consented to so an update can compare permissions against it.
+export const InstalledTable = sqliteTable("marketplace_installed", {
+  id: text().primaryKey(),
+  version: text().notNull(),
+  name: text().notNull(),
+  publisher_id: text().notNull(),
+  publisher_name: text().notNull(),
+  state: text().$type<Marketplace.State>().notNull(),
+  error: text(),
+  permissions: text({ mode: "json" }).$type<ReadonlyArray<Marketplace.Permission>>().notNull(),
+  manifest: text({ mode: "json" }).$type<Marketplace.Manifest>().notNull(),
+  ...Timestamps,
+})
+
+// The permissions the user granted, for the version they granted them at.
+export const PermissionTable = sqliteTable(
+  "marketplace_permission",
+  {
+    plugin_id: text().notNull(),
+    permission: text().$type<Marketplace.Permission>().notNull(),
+    version: text().notNull(),
+    ...Timestamps,
+  },
+  (table) => [primaryKey({ columns: [table.plugin_id, table.permission] })],
+)
+
+export const AuditTable = sqliteTable(
+  "marketplace_audit",
+  {
+    id: text().primaryKey(),
+    plugin_id: text().notNull(),
+    action: text().notNull(),
+    detail: text({ mode: "json" }),
+    ...Timestamps,
+  },
+  (table) => [index("marketplace_audit_plugin_idx").on(table.plugin_id)],
+)

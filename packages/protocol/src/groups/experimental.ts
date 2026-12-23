@@ -6,6 +6,7 @@ import { EnvSecretEndpoints } from "./env-secret.js"
 import { JobEndpoints } from "./job.js"
 import { ScratchEndpoint } from "./location.js"
 import { MachineEndpoints } from "./machine.js"
+import { MarketplaceEndpoints } from "./marketplace.js"
 import { SpaceEndpoints } from "./space.js"
 import { MediaGetEndpoint } from "./media.js"
 import { PersistentPtyGroup } from "./persistent-pty.js"
@@ -21,6 +22,7 @@ export const ExperimentalGroup = PersistentPtyGroup.add(
   ...EnvSecretEndpoints,
   ...JobEndpoints,
   ...MachineEndpoints,
+  ...MarketplaceEndpoints,
   ...PushEndpoints,
   ...SpaceEndpoints,
   ScratchEndpoint,

@@ -39,7 +39,7 @@ const manifest = {
 describe("Marketplace.Manifest", () => {
   test("decodes a complete manifest", () => {
     const value = Schema.decodeUnknownSync(Marketplace.Manifest)(manifest)
-    expect(value.id).toBe("devify.google-workspace")
+    expect(value.id).toBe("devify.google-workspace" as Marketplace.ID)
     expect(value.capabilities.mcp?.[0]?.transport.type).toBe("http")
     expect(value.capabilities.mcp?.[1]?.transport.type).toBe("stdio")
   })

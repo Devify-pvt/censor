@@ -325,6 +325,14 @@ import type {
   ExperimentalMachineFileReadOutput,
   ExperimentalMachineFileListInput,
   ExperimentalMachineFileListOutput,
+  ExperimentalMarketplaceCategoriesInput,
+  ExperimentalMarketplaceCategoriesOutput,
+  ExperimentalMarketplaceSearchInput,
+  ExperimentalMarketplaceSearchOutput,
+  ExperimentalMarketplaceDetailsInput,
+  ExperimentalMarketplaceDetailsOutput,
+  ExperimentalMarketplaceInstalledInput,
+  ExperimentalMarketplaceInstalledOutput,
   ExperimentalPushGetOutput,
   ExperimentalPushDeviceRegisterInput,
   ExperimentalPushDeviceRegisterOutput,
@@ -2122,6 +2130,40 @@ const EndpointExperimentalMachineFileList =
       ),
     )
 
+const EndpointExperimentalMarketplaceCategories =
+  (raw: RawClient["server.experimental"]) => (input?: ExperimentalMarketplaceCategoriesInput) =>
+    preserveEffect<ExperimentalMarketplaceCategoriesOutput>()(
+      raw["marketplace.categories"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalMarketplaceSearch =
+  (raw: RawClient["server.experimental"]) => (input?: ExperimentalMarketplaceSearchInput) =>
+    preserveEffect<ExperimentalMarketplaceSearchOutput>()(
+      raw["marketplace.search"]({
+        query: {
+          location: input?.["location"],
+          query: input?.["query"],
+          category: input?.["category"],
+          limit: input?.["limit"],
+        },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalMarketplaceDetails =
+  (raw: RawClient["server.experimental"]) => (input: ExperimentalMarketplaceDetailsInput) =>
+    preserveEffect<ExperimentalMarketplaceDetailsOutput>()(
+      raw["marketplace.details"]({
+        params: { pluginID: input["pluginID"] },
+        query: { location: input["location"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalMarketplaceInstalled =
+  (raw: RawClient["server.experimental"]) => (input?: ExperimentalMarketplaceInstalledInput) =>
+    preserveEffect<ExperimentalMarketplaceInstalledOutput>()(
+      raw["marketplace.installed"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
 const EndpointExperimentalPushGet = (raw: RawClient["server.experimental"]) => () =>
   preserveEffect<ExperimentalPushGetOutput>()(
     raw["push.get"]({}).pipe(
@@ -2303,6 +2345,12 @@ const adaptGroupExperimental = (raw: RawClient["server.experimental"]) => ({
       read: EndpointExperimentalMachineFileRead(raw),
       list: EndpointExperimentalMachineFileList(raw),
     },
+  },
+  marketplace: {
+    categories: EndpointExperimentalMarketplaceCategories(raw),
+    search: EndpointExperimentalMarketplaceSearch(raw),
+    details: EndpointExperimentalMarketplaceDetails(raw),
+    installed: EndpointExperimentalMarketplaceInstalled(raw),
   },
   push: {
     get: EndpointExperimentalPushGet(raw),

@@ -1,6 +1,7 @@
 export * as Marketplace from "./marketplace.js"
 
 import { Schema } from "effect"
+import { ephemeral, inventory } from "./event.js"
 import { optional } from "./schema.js"
 
 /** A marketplace plugin identifier, reverse-DNS style, e.g. `devify.google-workspace`. */
@@ -65,7 +66,6 @@ export const Authentication = Schema.Struct({
   /** Header an API key is sent in, e.g. `Authorization`. */
   header: Schema.String.pipe(optional),
 }).annotate({ identifier: "Marketplace.Authentication" })
-export type Authentication = typeof Authentication.Type
 
 const HttpTransport = Schema.Struct({
   type: Schema.tag("http"),
@@ -83,11 +83,11 @@ const StdioTransport = Schema.Struct({
   environment: Schema.Record(Schema.String, Schema.String).pipe(optional),
 })
 
-export type McpTransport = HttpTransport | SseTransport | StdioTransport
 export const McpTransport = Schema.Union([HttpTransport, SseTransport, StdioTransport]).pipe(
   Schema.toTaggedUnion("type"),
   Schema.annotate({ identifier: "Marketplace.McpTransport" }),
 )
+export type McpTransport = Schema.Schema.Type<typeof McpTransport>
 
 export interface McpServer extends Schema.Schema.Type<typeof McpServer> {}
 export const McpServer = Schema.Struct({
@@ -220,3 +220,99 @@ export const Manifest = Schema.Struct({
   documentation: Documentation.pipe(optional),
   release: Release.pipe(optional),
 }).annotate({ identifier: "Marketplace.Manifest" })
+
+/** One catalog category. Categories are served by the marketplace, never compiled into the UI. */
+export interface Category extends Schema.Schema.Type<typeof Category> {}
+export const Category = Schema.Struct({
+  id: CategoryID,
+  name: Schema.String,
+  description: Schema.String.pipe(optional),
+  order: Schema.Int,
+}).annotate({ identifier: "Marketplace.Category" })
+
+/** One released version of a catalog plugin. */
+export interface VersionInfo extends Schema.Schema.Type<typeof VersionInfo> {}
+export const VersionInfo = Schema.Struct({
+  version: Version,
+  minCensorVersion: Version,
+  platforms: Schema.Array(Platform),
+  permissions: Schema.Array(Permission),
+  /** SHA-256 of the package, lowercase hex. */
+  checksum: Schema.String.pipe(optional),
+  /** Where the signed package is served from; separate from the catalog metadata. */
+  downloadUrl: Schema.String.pipe(optional),
+  changelog: Schema.String.pipe(optional),
+  publishedAt: Schema.Number.pipe(optional),
+}).annotate({ identifier: "Marketplace.VersionInfo" })
+
+/** A catalog card: the plugin plus its latest compatible version. */
+export interface Summary extends Schema.Schema.Type<typeof Summary> {}
+export const Summary = Schema.Struct({
+  id: ID,
+  name: Schema.String,
+  description: Schema.String,
+  logo: Schema.String.pipe(optional),
+  category: CategoryID,
+  publisher: Publisher,
+  tags: Schema.Array(Schema.String).pipe(optional),
+  featured: Schema.Boolean.pipe(optional),
+  rating: Schema.Number.pipe(optional),
+  latest: VersionInfo,
+}).annotate({ identifier: "Marketplace.Summary" })
+
+/** A plugin's detail page: the card plus every released version and its documentation. */
+export interface Details extends Schema.Schema.Type<typeof Details> {}
+export const Details = Schema.Struct({
+  plugin: Summary,
+  versions: Schema.Array(VersionInfo),
+  documentation: Documentation.pipe(optional),
+}).annotate({ identifier: "Marketplace.Details" })
+
+/** A catalog search request. */
+export interface Query extends Schema.Schema.Type<typeof Query> {}
+export const Query = Schema.Struct({
+  query: Schema.String.pipe(optional),
+  category: CategoryID.pipe(optional),
+  limit: Schema.Int.pipe(optional),
+}).annotate({ identifier: "Marketplace.Query" })
+
+/**
+ * An installed plugin's lifecycle. Every variant carries only the data valid in it; a failed
+ * plugin keeps the error that explains it, and an uninstall in progress is recovered on restart.
+ */
+export const State = Schema.Literals(["enabled", "disabled", "failed", "uninstalling"]).annotate({
+  identifier: "Marketplace.State",
+})
+export type State = typeof State.Type
+
+export interface Installed extends Schema.Schema.Type<typeof Installed> {}
+export const Installed = Schema.Struct({
+  id: ID,
+  version: Version,
+  name: Schema.String,
+  publisher: Publisher,
+  state: State,
+  error: Schema.String.pipe(optional),
+  permissions: Schema.Array(Permission),
+  timeInstalled: Schema.Number,
+  timeUpdated: Schema.Number,
+}).annotate({ identifier: "Marketplace.Installed" })
+
+const InstalledEvent = ephemeral({
+  type: "marketplace.installed",
+  schema: { id: ID, version: Version },
+})
+const UpdatedEvent = ephemeral({
+  type: "marketplace.updated",
+  schema: { id: ID, state: State },
+})
+const RemovedEvent = ephemeral({
+  type: "marketplace.removed",
+  schema: { id: ID },
+})
+export const Event = {
+  Installed: InstalledEvent,
+  Updated: UpdatedEvent,
+  Removed: RemovedEvent,
+  Definitions: inventory(InstalledEvent, UpdatedEvent, RemovedEvent),
+}

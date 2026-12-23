@@ -38,7 +38,7 @@ describe("MarketplaceManifest.validate", () => {
   test("accepts a valid manifest and returns the typed value", () => {
     const result = MarketplaceManifest.validate(manifest)
     if (!result.ok) throw new Error(JSON.stringify(result.issues))
-    expect(result.manifest.id).toBe("devify.google-workspace")
+    expect(String(result.manifest.id)).toBe("devify.google-workspace")
   })
 
   test("rejects unknown properties instead of silently dropping them", () => {

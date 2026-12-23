@@ -492,6 +492,28 @@ export type MachineFileTicket = { url: string; expires?: number | undefined }
 
 export type MachineFileEntry = { path: string; type: "file" | "directory" }
 
+export type MarketplaceCategoryID = string
+
+export type MarketplaceID = string
+
+export type MarketplacePublisher = { id: string; name: string; verified?: boolean }
+
+export type MarketplaceVersion = string
+
+export type MarketplacePlatform = "windows" | "macos" | "linux" | "wasm"
+
+export type MarketplacePermission =
+  | "mcp.connect"
+  | "skills.use"
+  | "agents.use"
+  | "rules.use"
+  | "hooks.use"
+  | "secrets.use"
+
+export type MarketplaceDocumentation = { homepage?: string; readme?: string; changelog?: string }
+
+export type MarketplaceState = "enabled" | "disabled" | "failed" | "uninstalling"
+
 export type PushSettings = { paused: boolean; until?: number }
 
 export type PushDeviceID = string
@@ -530,6 +552,8 @@ export type UsageLimitsMeter = { percent: number; limited: boolean; resetsAt: nu
 export type ConfigModelShort = string
 
 export type McpProtocol = "legacy" | "auto" | "2026-07-28"
+
+export type ConfigMarketplace = { url?: string; ttl?: number }
 
 export type ConfigCompactionPercent = string
 
@@ -1351,6 +1375,31 @@ export type MachineUpdateResult = {
   state: MachineUpdateState
   runningProcesses?: number
   activeForwards?: number
+}
+
+export type MarketplaceCategory = { id: MarketplaceCategoryID; name: string; description?: string; order: number }
+
+export type MarketplaceVersionInfo = {
+  version: MarketplaceVersion
+  minCensorVersion: MarketplaceVersion
+  platforms: Array<MarketplacePlatform>
+  permissions: Array<MarketplacePermission>
+  checksum?: string
+  downloadUrl?: string
+  changelog?: string
+  publishedAt?: number | "Infinity" | "-Infinity" | "NaN"
+}
+
+export type MarketplaceInstalled = {
+  id: MarketplaceID
+  version: MarketplaceVersion
+  name: string
+  publisher: MarketplacePublisher
+  state: MarketplaceState
+  error?: string
+  permissions: Array<MarketplacePermission>
+  timeInstalled: number | "Infinity" | "-Infinity" | "NaN"
+  timeUpdated: number | "Infinity" | "-Infinity" | "NaN"
 }
 
 export type PushDeviceSettings = { default: PushLevel }
@@ -2814,6 +2863,19 @@ export type ArtifactContent = {
 
 export type MachineInfo = { id: string; status: MachineStatus }
 
+export type MarketplaceSummary = {
+  id: MarketplaceID
+  name: string
+  description: string
+  logo?: string
+  category: MarketplaceCategoryID
+  publisher: MarketplacePublisher
+  tags?: Array<string>
+  featured?: boolean
+  rating?: number | "Infinity" | "-Infinity" | "NaN"
+  latest: MarketplaceVersionInfo
+}
+
 export type PushDevice = {
   id: PushDeviceID
   name: string
@@ -3071,6 +3133,7 @@ export type ConfigEntry =
                 }
           }
         }
+        marketplace?: ConfigMarketplace
         compaction?: {
           auto?: boolean
           background?: boolean
@@ -3199,6 +3262,7 @@ export type ConfigEntry =
           no_project?: boolean
           sidebar_multi_select?: boolean
           env_secrets?: boolean
+          plugin_marketplace?: boolean
           video_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string }; duration?: number }
@@ -3337,6 +3401,12 @@ export type ExperimentalJobUpdated = {
 export type FormFields1 = [FormField1, ...Array<FormField1>]
 
 export type SpacePage = SpaceSnapshot | SpaceDelta
+
+export type MarketplaceDetails = {
+  plugin: MarketplaceSummary
+  versions: Array<MarketplaceVersionInfo>
+  documentation?: MarketplaceDocumentation
+}
 
 export type PushInfo = { settings: PushSettings; devices: Array<PushDevice>; sessions: { [x: string]: PushBell } }
 
@@ -5707,6 +5777,34 @@ export type ExperimentalMachineFileReadOutput = globalThis.Uint8Array
 export type ExperimentalMachineFileListInput = { readonly path: string }
 
 export type ExperimentalMachineFileListOutput = { data: Array<MachineFileEntry> }["data"]
+
+export type ExperimentalMarketplaceCategoriesInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalMarketplaceCategoriesOutput = Array<MarketplaceCategory>
+
+export type ExperimentalMarketplaceSearchInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly query?: string | undefined
+  readonly category?: string | undefined
+  readonly limit?: number | undefined
+}
+
+export type ExperimentalMarketplaceSearchOutput = Array<MarketplaceSummary>
+
+export type ExperimentalMarketplaceDetailsInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalMarketplaceDetailsOutput = MarketplaceDetails | null
+
+export type ExperimentalMarketplaceInstalledInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalMarketplaceInstalledOutput = Array<MarketplaceInstalled>
 
 export type ExperimentalPushGetOutput = { data: PushInfo }["data"]
 

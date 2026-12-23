@@ -1,0 +1,107 @@
+import { describe, expect } from "bun:test"
+import { Bus } from "@opencode/core/bus"
+import { Database } from "@opencode/core/database/database"
+import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
+import { Marketplace } from "@opencode/schema/marketplace"
+import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Effect } from "effect"
+import { testEffect } from "../lib/effect"
+
+const it = testEffect(LayerNode.compile(LayerNode.group([MarketplaceInstalled.node, Bus.node, Database.node])))
+
+const manifest = (id: string, version = "1.0.0", permissions: Marketplace.Permission[] = ["mcp.connect"]): Marketplace.Manifest => ({
+  manifestVersion: 1,
+  id: id as Marketplace.ID,
+  name: id,
+  description: `${id} plugin`,
+  version: version as Marketplace.Version,
+  author: "Devify",
+  publisher: { id: "devify", name: "Devify" },
+  logo: "logo.png",
+  category: "development" as Marketplace.CategoryID,
+  minCensorVersion: "2.6.5" as Marketplace.Version,
+  platforms: ["windows"],
+  capabilities: {},
+  permissions,
+})
+
+describe("MarketplaceInstalled", () => {
+  it.effect("records a manifest with its permissions and audit trail", () =>
+    Effect.gen(function* () {
+      const installed = yield* MarketplaceInstalled.Service
+      const record = yield* installed.record(manifest("devify.alpha"))
+
+      expect(record.state).toBe("enabled")
+      expect(String(record.version)).toBe("1.0.0")
+      expect(record.permissions.map(String)).toEqual(["mcp.connect"])
+      expect(yield* installed.permissions("devify.alpha" as Marketplace.ID)).toEqual(["mcp.connect"])
+      expect((yield* installed.audit("devify.alpha" as Marketplace.ID)).map((entry) => entry.action)).toEqual(["install"])
+      expect(yield* installed.get("devify.alpha" as Marketplace.ID)).toEqual(record)
+    }),
+  )
+
+  it.effect("walks the lifecycle and refuses to leave an uninstall", () =>
+    Effect.gen(function* () {
+      const installed = yield* MarketplaceInstalled.Service
+      const id = "devify.beta" as Marketplace.ID
+      yield* installed.record(manifest("devify.beta"))
+
+      expect((yield* installed.apply(id, { type: "disable" }))?.state).toBe("disabled")
+      expect((yield* installed.apply(id, { type: "enable" }))?.state).toBe("enabled")
+      expect((yield* installed.apply(id, { type: "fail", error: "boom" }))?.state).toBe("failed")
+      expect((yield* installed.get(id))?.error).toBe("boom")
+      expect((yield* installed.apply(id, { type: "uninstall" }))?.state).toBe("uninstalling")
+      expect((yield* installed.apply(id, { type: "enable" }))?.state).toBe("uninstalling")
+      expect((yield* installed.get(id))?.state).toBe("uninstalling")
+    }),
+  )
+
+  it.effect("recovers an interrupted uninstall after a restart", () =>
+    Effect.gen(function* () {
+      const installed = yield* MarketplaceInstalled.Service
+      const id = "devify.gamma" as Marketplace.ID
+      yield* installed.record(manifest("devify.gamma"))
+      yield* installed.apply(id, { type: "uninstall" })
+
+      // A restart runs recover() before anything else.
+      yield* installed.recover()
+      const recovered = yield* installed.get(id)
+      expect(recovered?.state).toBe("failed")
+      expect(recovered?.error).toContain("interrupted")
+      expect((yield* installed.audit(id)).map((entry) => entry.action)).toEqual(["install", "uninstall", "restart"])
+      expect((yield* installed.apply(id, { type: "enable" }))?.state).toBe("enabled")
+    }),
+  )
+
+  it.effect("replaces a version and its grants on reinstall", () =>
+    Effect.gen(function* () {
+      const installed = yield* MarketplaceInstalled.Service
+      const id = "devify.delta" as Marketplace.ID
+      yield* installed.record(manifest("devify.delta", "1.0.0", ["mcp.connect"]))
+      const updated = yield* installed.record(manifest("devify.delta", "2.0.0", ["mcp.connect", "skills.use"]))
+
+      expect(String(updated.version)).toBe("2.0.0")
+      expect(yield* installed.permissions(id)).toEqual(["mcp.connect", "skills.use"])
+      expect((yield* installed.list()).filter((plugin) => plugin.id === id)).toHaveLength(1)
+    }),
+  )
+
+  it.effect("keeps independent records for several plugins and removes one without touching the rest", () =>
+    Effect.gen(function* () {
+      const installed = yield* MarketplaceInstalled.Service
+      yield* installed.record(manifest("devify.one"))
+      yield* installed.record(manifest("devify.two"))
+      yield* installed.record(manifest("devify.three"))
+
+      expect((yield* installed.list()).map((plugin) => String(plugin.id))).toEqual(["devify.one", "devify.three", "devify.two"])
+      yield* installed.remove("devify.two" as Marketplace.ID)
+      expect((yield* installed.list()).map((plugin) => String(plugin.id))).toEqual(["devify.one", "devify.three"])
+      expect(yield* installed.permissions("devify.two" as Marketplace.ID)).toEqual([])
+      // The audit history of a removed plugin stays.
+      expect((yield* installed.audit("devify.two" as Marketplace.ID)).map((entry) => entry.action)).toEqual([
+        "install",
+        "remove",
+      ])
+    }),
+  )
+})

@@ -43,6 +43,8 @@ import { SessionSearchBuild } from "@opencode/core/session/search-build"
 import { ModelsDev } from "@opencode/core/models-dev"
 import { SessionRestart } from "@opencode/core/session/execution/restart"
 import { Automation } from "@opencode/core/automation"
+import { MarketplaceRegistry } from "@opencode/core/marketplace/registry"
+import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
 import { PluginUpdate } from "@opencode/core/plugin/update"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
 import { WellKnown } from "@opencode/core/wellknown"
@@ -87,6 +89,8 @@ const applicationServiceNodes = [
   Database.node,
   KV.node,
   Bus.node,
+  MarketplaceRegistry.node,
+  MarketplaceInstalled.node,
   // Before the jobs and sessions, so they are released after them: a shutdown's interrupted shell calls and jobs
   // still reach the daemon to stop their commands, and a command being created never falls back to spawning.
   PersistentPty.node,

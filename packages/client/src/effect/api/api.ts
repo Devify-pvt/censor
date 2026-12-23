@@ -2892,6 +2892,124 @@ export type ExperimentalMachineFileListOperation<E = never> = (
   input: ExperimentalMachineFileListInput,
 ) => Effect.Effect<ExperimentalMachineFileListOutput, E>
 
+export type ExperimentalMarketplaceCategoriesInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalMarketplaceCategoriesOutput = ReadonlyArray<{
+  readonly id: string
+  readonly name: string
+  readonly description?: string | undefined
+  readonly order: number
+}>
+export type ExperimentalMarketplaceCategoriesOperation<E = never> = (
+  input?: ExperimentalMarketplaceCategoriesInput,
+) => Effect.Effect<ExperimentalMarketplaceCategoriesOutput, E>
+
+export type ExperimentalMarketplaceSearchInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly query?: string | undefined
+  readonly category?: string | undefined
+  readonly limit?: number | undefined
+}
+export type ExperimentalMarketplaceSearchOutput = ReadonlyArray<{
+  readonly id: string
+  readonly name: string
+  readonly description: string
+  readonly logo?: string | undefined
+  readonly category: string
+  readonly publisher: { readonly id: string; readonly name: string; readonly verified?: boolean | undefined }
+  readonly tags?: ReadonlyArray<string> | undefined
+  readonly featured?: boolean | undefined
+  readonly rating?: number | undefined
+  readonly latest: {
+    readonly version: string
+    readonly minCensorVersion: string
+    readonly platforms: ReadonlyArray<"windows" | "macos" | "linux" | "wasm">
+    readonly permissions: ReadonlyArray<
+      "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+    >
+    readonly checksum?: string | undefined
+    readonly downloadUrl?: string | undefined
+    readonly changelog?: string | undefined
+    readonly publishedAt?: number | undefined
+  }
+}>
+export type ExperimentalMarketplaceSearchOperation<E = never> = (
+  input?: ExperimentalMarketplaceSearchInput,
+) => Effect.Effect<ExperimentalMarketplaceSearchOutput, E>
+
+export type ExperimentalMarketplaceDetailsInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalMarketplaceDetailsOutput = {
+  readonly plugin: {
+    readonly id: string
+    readonly name: string
+    readonly description: string
+    readonly logo?: string | undefined
+    readonly category: string
+    readonly publisher: { readonly id: string; readonly name: string; readonly verified?: boolean | undefined }
+    readonly tags?: ReadonlyArray<string> | undefined
+    readonly featured?: boolean | undefined
+    readonly rating?: number | undefined
+    readonly latest: {
+      readonly version: string
+      readonly minCensorVersion: string
+      readonly platforms: ReadonlyArray<"windows" | "macos" | "linux" | "wasm">
+      readonly permissions: ReadonlyArray<
+        "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+      >
+      readonly checksum?: string | undefined
+      readonly downloadUrl?: string | undefined
+      readonly changelog?: string | undefined
+      readonly publishedAt?: number | undefined
+    }
+  }
+  readonly versions: ReadonlyArray<{
+    readonly version: string
+    readonly minCensorVersion: string
+    readonly platforms: ReadonlyArray<"windows" | "macos" | "linux" | "wasm">
+    readonly permissions: ReadonlyArray<
+      "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+    >
+    readonly checksum?: string | undefined
+    readonly downloadUrl?: string | undefined
+    readonly changelog?: string | undefined
+    readonly publishedAt?: number | undefined
+  }>
+  readonly documentation?:
+    | {
+        readonly homepage?: string | undefined
+        readonly readme?: string | undefined
+        readonly changelog?: string | undefined
+      }
+    | undefined
+} | null
+export type ExperimentalMarketplaceDetailsOperation<E = never> = (
+  input: ExperimentalMarketplaceDetailsInput,
+) => Effect.Effect<ExperimentalMarketplaceDetailsOutput, E>
+
+export type ExperimentalMarketplaceInstalledInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalMarketplaceInstalledOutput = ReadonlyArray<{
+  readonly id: string
+  readonly version: string
+  readonly name: string
+  readonly publisher: { readonly id: string; readonly name: string; readonly verified?: boolean | undefined }
+  readonly state: "enabled" | "disabled" | "failed" | "uninstalling"
+  readonly error?: string | undefined
+  readonly permissions: ReadonlyArray<
+    "mcp.connect" | "skills.use" | "agents.use" | "rules.use" | "hooks.use" | "secrets.use"
+  >
+  readonly timeInstalled: number
+  readonly timeUpdated: number
+}>
+export type ExperimentalMarketplaceInstalledOperation<E = never> = (
+  input?: ExperimentalMarketplaceInstalledInput,
+) => Effect.Effect<ExperimentalMarketplaceInstalledOutput, E>
+
 export type ExperimentalPushGetOutput = Push.Info
 export type ExperimentalPushGetOperation<E = never> = () => Effect.Effect<ExperimentalPushGetOutput, E>
 
@@ -3084,6 +3202,12 @@ export interface ExperimentalApi<E = never> {
       readonly read: ExperimentalMachineFileReadOperation<E>
       readonly list: ExperimentalMachineFileListOperation<E>
     }
+  }
+  readonly marketplace: {
+    readonly categories: ExperimentalMarketplaceCategoriesOperation<E>
+    readonly search: ExperimentalMarketplaceSearchOperation<E>
+    readonly details: ExperimentalMarketplaceDetailsOperation<E>
+    readonly installed: ExperimentalMarketplaceInstalledOperation<E>
   }
   readonly push: {
     readonly get: ExperimentalPushGetOperation<E>

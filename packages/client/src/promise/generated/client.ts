@@ -329,6 +329,14 @@ import type {
   ExperimentalMachineFileReadOutput,
   ExperimentalMachineFileListInput,
   ExperimentalMachineFileListOutput,
+  ExperimentalMarketplaceCategoriesInput,
+  ExperimentalMarketplaceCategoriesOutput,
+  ExperimentalMarketplaceSearchInput,
+  ExperimentalMarketplaceSearchOutput,
+  ExperimentalMarketplaceDetailsInput,
+  ExperimentalMarketplaceDetailsOutput,
+  ExperimentalMarketplaceInstalledInput,
+  ExperimentalMarketplaceInstalledOutput,
   ExperimentalPushGetOutput,
   ExperimentalPushDeviceRegisterInput,
   ExperimentalPushDeviceRegisterOutput,
@@ -2217,6 +2225,61 @@ export function make(options: ClientOptions) {
               requestOptions,
             ).then((value) => value.data),
         },
+      },
+      marketplace: {
+        categories: (input?: ExperimentalMarketplaceCategoriesInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalMarketplaceCategoriesOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/marketplace/categories`,
+              query: { location: input?.["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        search: (input?: ExperimentalMarketplaceSearchInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalMarketplaceSearchOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/marketplace/plugins`,
+              query: {
+                location: input?.["location"],
+                query: input?.["query"],
+                category: input?.["category"],
+                limit: input?.["limit"],
+              },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        details: (input: ExperimentalMarketplaceDetailsInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalMarketplaceDetailsOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/marketplace/plugins/${encodeURIComponent(input.pluginID)}`,
+              query: { location: input["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        installed: (input?: ExperimentalMarketplaceInstalledInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalMarketplaceInstalledOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/marketplace/installed`,
+              query: { location: input?.["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
       },
       push: {
         get: (requestOptions?: RequestOptions) =>

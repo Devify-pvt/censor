@@ -30,6 +30,7 @@ import { makeArtifact } from "./artifact"
 import { makeBlob } from "./blob"
 import { makeBrowserTunnel } from "./experimental/browser-tunnel"
 import { makeAutomation } from "./automation"
+import { makeMarketplace } from "./marketplace"
 import { makeEnvSecret } from "./env-secret"
 import { makeJob } from "./job"
 import { makeScratch } from "./location"
@@ -75,6 +76,7 @@ export const PersistentPtyHandler = HttpApiBuilder.group(Api, "server.experiment
     const browserTunnel = yield* makeBrowserTunnel
     const push = yield* makePush
     const envSecret = yield* makeEnvSecret
+    const marketplace = yield* makeMarketplace
 
     return handlers
       .handleRaw("media.get", (ctx) => mediaGet(ctx.params.hash, ctx.request))
@@ -130,6 +132,10 @@ export const PersistentPtyHandler = HttpApiBuilder.group(Api, "server.experiment
       .handle("automation.resume", (ctx) => automation.resume(ctx.params.automationID))
       .handle("automation.run", (ctx) => automation.run(ctx.params.automationID))
       .handle("automation.delete", (ctx) => automation.remove(ctx.params.automationID))
+      .handle("marketplace.categories", () => marketplace.categories())
+      .handle("marketplace.search", (ctx) => marketplace.search(ctx.query))
+      .handle("marketplace.details", (ctx) => marketplace.details(ctx.params.pluginID))
+      .handle("marketplace.installed", () => marketplace.installed())
       .handle(
         "persistentPty.read",
         Effect.fnUntraced(function* (ctx) {

@@ -46,7 +46,7 @@ export function validate(input: unknown): Result {
   return {
     ok: false,
     issues: format(decoded.failure.issue).issues.map((issue) => ({
-      path: issue.path.length ? issue.path.map(String).join(".") : "$",
+      path: issue.path?.length ? issue.path.map(String).join(".") : "$",
       code: "schema",
       message: issue.message,
     })),

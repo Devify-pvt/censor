@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { defineManifest, parse, validate } from "../src/index"
+import { Schema } from "effect"
+import { Marketplace, defineManifest, parse, validate } from "../src/index.js"
 
 const manifest = {
   manifestVersion: 1,
@@ -19,8 +20,9 @@ const manifest = {
 
 describe("plugin-sdk", () => {
   test("defineManifest keeps the literal types", () => {
-    const defined = defineManifest({ ...manifest, id: "devify.literal" })
-    expect(defined.id).toBe("devify.literal")
+    const decoded = Schema.decodeUnknownSync(Marketplace.Manifest)(manifest)
+    const defined = defineManifest({ ...decoded, id: "devify.literal" as Marketplace.ID })
+    expect(String(defined.id)).toBe("devify.literal")
   })
 
   test("validate accepts a shaped manifest", () => {
