@@ -1,16 +1,40 @@
 import { describe, expect } from "bun:test"
 import { generateKeyPairSync } from "node:crypto"
+import path from "node:path"
 import { Database } from "@opencode/core/database/database"
 import { MarketplaceTrust } from "@opencode/core/marketplace/trust"
 import { MarketplaceSignature } from "@opencode/core/marketplace/signature"
 import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Global } from "@opencode/util/global"
 import { Effect } from "effect"
 import { testEffect } from "../lib/effect"
+import { tmpdirScoped } from "../fixture/tmpdir"
 
 const it = testEffect(LayerNode.compile(LayerNode.group([MarketplaceTrust.node, Database.node])))
 
 const pair = () => generateKeyPairSync("ed25519")
 const pem = (key: ReturnType<typeof pair>["publicKey"]) => key.export({ type: "spki", format: "pem" }).toString()
+
+// A real file-backed graph. Providing it twice with `local: true` builds a fresh context each time, so the
+// second run reopens the file after the first connection is closed instead of reusing the first one.
+const fileLayers = (directory: string) =>
+  LayerNode.compile(LayerNode.group([MarketplaceTrust.node, Database.node]), {
+    replacements: [
+      Global.node.replace(
+        Global.layerWith({
+          data: directory,
+          cache: directory,
+          config: directory,
+          state: directory,
+          tmp: directory,
+          bin: path.join(directory, "bin"),
+          log: path.join(directory, "log"),
+          repos: path.join(directory, "repos"),
+        }),
+      ),
+      Database.node.replace(Database.configured({ path: path.join(directory, "opencode.db") })),
+    ],
+  })
 
 describe("MarketplaceTrust", () => {
   it.effect("stores keys durably and returns them to the verifier", () =>
@@ -89,6 +113,42 @@ describe("MarketplaceTrust", () => {
       const trust = yield* MarketplaceTrust.Service
       const keys = yield* trust.keys()
       expect(keys).toEqual([] as MarketplaceSignature.Key[])
+    }),
+  )
+
+  it.effect("keeps trust and revocation when the file database is closed and reopened", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const layers = fileLayers(tmp.path)
+      const trusted = pem(pair().publicKey)
+      const revoked = pem(pair().publicKey)
+
+      // First process: record the decisions, then close the database when this scope ends.
+      yield* Effect.gen(function* () {
+        const trust = yield* MarketplaceTrust.Service
+        yield* trust.trust({ publisherID: "devify", publisherName: "Devify", keyID: "trusted", publicKey: trusted })
+        yield* trust.trust({ publisherID: "devify", publisherName: "Devify", keyID: "revoked", publicKey: revoked })
+        yield* trust.revoke("revoked", { at: 1234 })
+      }).pipe(Effect.provide(layers, { local: true }))
+
+      // Second process: a fresh context reopens the same file and reads the durable rows.
+      yield* Effect.gen(function* () {
+        const trust = yield* MarketplaceTrust.Service
+        const keys = yield* trust.keys()
+        expect(keys).toHaveLength(2)
+        expect(keys.find((key) => key.keyID === "trusted")).toMatchObject({ publisher: "devify", publicKey: trusted })
+        expect(keys.find((key) => key.keyID === "revoked")).toMatchObject({ publicKey: revoked, revoked: 1234 })
+
+        const history = yield* trust.history("devify")
+        expect(history.find((entry) => entry.keyID === "revoked")?.status).toBe("revoked")
+        expect(history.find((entry) => entry.keyID === "trusted")?.status).toBe("trusted")
+
+        // The revocation is durable too: an ordinary re-trust still refuses after the restart.
+        const refused = yield* trust
+          .trust({ publisherID: "devify", publisherName: "Devify", keyID: "revoked", publicKey: revoked })
+          .pipe(Effect.flip)
+        expect(refused).toBeInstanceOf(MarketplaceTrust.Revoked)
+      }).pipe(Effect.provide(layers, { local: true }))
     }),
   )
 })
