@@ -1,0 +1,149 @@
+//! Where a new session starts, under the composer: Desktop's `NewSessionLocation`
+//! (`new-session/view.tsx:274-463`). The project, which opens the project picker; for a Git
+//! project, one branch button which opens its worktrees; and the folder, faint at the
+//! end, cut in the middle on a separator when it doesn't fit.
+
+use std::cell::Cell;
+
+use opencode_kit::model::project_git;
+use opencode_kit::path;
+
+use super::*;
+use opencode_i18n::t;
+
+/// The worktree onboarding's flag (Desktop's `workspace-onboarding`): once a worktree is
+/// picked, the dot after `Local` goes for good.
+/// Desktop's global `workspace-onboarding` key.
+const ONBOARDING: &str = "workspace-onboarding";
+
+thread_local! {
+    static USED: Cell<Option<bool>> = const { Cell::new(None) };
+}
+
+/// Cached worktree-onboarding flag (`None` until first read), for `draft_region` inputs.
+pub(in crate::shell::view) fn used_state() -> Option<bool> {
+    USED.get()
+}
+
+/// The row inside the composer card, above the prompt (`view.tsx:321` moved over the input):
+/// the machine, the project, its branch or worktree, and the folder at the end. 34 tall, 12 in
+/// and 8 from the end. The folder shows while the row is wider than 560 (`@max-[560px]:hidden`,
+/// `view.tsx:420`), read from the row's own last layout so it never has to be threaded in.
+pub(in crate::shell::view) fn header(s: &App, p: &Pal) -> El {
+    let dir = s.draft_dir();
+    let creates = s.draft_creates();
+    let source = s.draft_branch_dir();
+    let project = s.draft_project();
+    let projectless = dir.is_empty() || path::is_scratch(dir);
+    let name = if projectless { t!("session.new.project.trigger.tooltip").to_owned() } else { project_or_dir(project, dir) };
+    let server = crate::servers::runtime::active(s);
+    // Desktop's `TRIGGER`: 28 tall, 6 in and 8 from the end, 4 pt corners, muted words that
+    // turn base under the pointer with the hover overlay. It opens the location dialog on its
+    // projects (`view.tsx:127`).
+    let button = trigger(p, "project", t!("session.new.project.trigger.tooltip"))
+        .help(t!("session.new.project.trigger.tooltip"))
+        .help_keys(crate::keymap::Bind::SelectProject.keycaps())
+        .hover(p.hover)
+        .press(p.pressed)
+        .on_press(|s: &mut App, tx: &mut Tx| {
+            tx.instant();
+            s.open_project_switcher();
+        })
+        .child(if projectless { icon(&ic::FOLDER, 16.0).color(p.icon_muted) } else { crate::icons::badge(s, p, project, &name) })
+        .child(text(name.clone()).font(UI).color(p.muted).group_color(p.text).truncate_fade())
+        .child(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted));
+    let branch = s.sidebar_inbox.branches.get(server, source);
+    let settled = !s.live() || s.sidebar_inbox.branches.settled(server, source);
+    // `workspace/selector.tsx`: the checkout branch opens the location dialog. Local is a
+    // destination in the dialog, not a second button next to the branch.
+    let branch = project.filter(|p| project_git(&p.id) || branch.is_some()).map(|project| {
+        if creates {
+            let current = if let Some(b) = branch {
+                crate::new_worktree::TriggerBranch::Branch(b)
+            } else if !settled && s.sidebar_inbox.branches.skeleton(server, source) {
+                crate::new_worktree::TriggerBranch::Skeleton
+            } else if !settled {
+                crate::new_worktree::TriggerBranch::Pending
+            } else if s.sidebar_inbox.branches.is_detached(server, source) {
+                crate::new_worktree::TriggerBranch::Branch("HEAD")
+            } else {
+                crate::new_worktree::TriggerBranch::Unresolved
+            };
+            return crate::new_worktree::trigger(s, p, current);
+        }
+        // Match official `NewSessionLocation` (`new-session/view.tsx:343-364`, `checkout-machine.ts`):
+        // wait for `/api/vcs` to settle before showing "No branch", painting a 48×8 skeleton pill
+        // only if loading exceeds 250 ms.
+        let label = s.draft_base().or(branch).or_else(|| settled.then(|| t!("session.location.noBranch")));
+        let skeleton = label.is_none() && s.sidebar_inbox.branches.skeleton(server, source);
+        let a11y = label.unwrap_or_else(|| t!("session.location.worktree"));
+        let id = project.id.clone();
+        let onboarding = !used();
+        let help = if !onboarding { t!("session.location.worktree").to_owned() } else {
+            format!("{}\n{}\n{}", t!("workspace.onboarding.title"), t!("workspace.onboarding.description"), t!("session.location.worktree"))
+        };
+        trigger(p, "location-branch", a11y).busy(skeleton).max_w(220.0).help(help).help_keys(crate::keymap::Bind::LocationSelect.keycaps())
+            .hover(p.hover)
+            .press(p.pressed)
+            .on_press(move |s: &mut App, tx: &mut Tx| {
+                s.open_project_worktrees(&id, tx);
+            })
+            .child(icon(&ic::BRANCH, 16.0).color(p.icon_muted))
+            .children(label.map(|l| text(l.to_owned()).dir(rune::Direction::Auto).font(UI).color(p.muted).group_color(p.text).truncate_fade()))
+            .children(skeleton.then(|| el().key("branch-skeleton").size(48.0, 8.0).radius(4.0).fill(p.layer2).a11y_hidden()))
+            .children(onboarding.then(|| el().key("workspace-onboarding-dot").size(6.0, 6.0).radius(3.0).fill(p.accent)))
+    });
+    let pickers = row()
+        .key("location-pickers")
+        .shrink()
+        .min_w(0.0)
+        .center_y()
+        .gap(2.0)
+        // The workspace (project) first, then its branch, then the folder at the row's end.
+        .child(button)
+        .children(branch);
+    row()
+        .key("location")
+        .w_full()
+        .min_h(34.0)
+        .pl(12.0)
+        .pr(8.0)
+        .gap(12.0)
+        .center_y()
+        .child(pickers)
+}
+
+/// A picker in the row, before its look: Desktop's `TRIGGER` (`view.tsx:274-275`).
+fn trigger(p: &Pal, key: &str, label: &str) -> El {
+    row().key(key).role("button").label(label.to_owned()).focus_default(p).hover_group_focus().h(28.0).pl(6.0).pr(8.0).gap(6.0).center_y().radius(4.0).shrink().min_w(0.0)
+}
+
+/// Whether a worktree has been picked once, read the first time it's asked.
+fn used() -> bool {
+    USED.get().unwrap_or_else(|| {
+        let used = crate::storage::json("opencode.global.dat", ONBOARDING).is_some_and(|v| v["used"].as_bool() == Some(true));
+        USED.set(Some(used));
+        used
+    })
+}
+
+/// A new session will run in `dir`: a worktree of its project ends the onboarding
+/// (`view.tsx:84-90`).
+pub(crate) fn picked(s: &App, dir: &str) {
+    let Some(project) = s.project_at(dir) else { return };
+    if !s.project_worktrees(&project.id, &project.directory).iter().any(|w| path::trim(w) == path::trim(dir)) {
+        return;
+    }
+    mark_used(s);
+}
+
+/// A worktree, new or not, was picked: the onboarding's dot goes for good.
+pub(crate) fn mark_used(s: &App) {
+    if used() {
+        return;
+    }
+    USED.set(Some(true));
+    if s.persists() {
+        crate::storage::set("opencode.global.dat", ONBOARDING, r#"{"used":true}"#.into());
+    }
+}
