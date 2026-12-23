@@ -67,6 +67,24 @@ export const PermissionTable = sqliteTable(
   (table) => [primaryKey({ columns: [table.plugin_id, table.permission] })],
 )
 
+// Publisher trust survives restarts. A rotated key is a new row for the same publisher id; a
+// revoked key keeps its row so the verifier rejects it instead of treating it as unknown.
+export const PublisherKeyTable = sqliteTable(
+  "marketplace_publisher_key",
+  {
+    key_id: text().primaryKey(),
+    publisher_id: text().notNull(),
+    publisher_name: text().notNull(),
+    public_key: text().notNull(),
+    fingerprint: text().notNull(),
+    status: text().$type<"trusted" | "revoked">().notNull(),
+    source: text().$type<"user" | "marketplace" | "admin">().notNull(),
+    time_revoked: integer(),
+    ...Timestamps,
+  },
+  (table) => [index("marketplace_publisher_key_publisher_idx").on(table.publisher_id)],
+)
+
 export const AuditTable = sqliteTable(
   "marketplace_audit",
   {

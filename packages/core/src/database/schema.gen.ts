@@ -260,6 +260,20 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
         );
       `)
       yield* tx.run(`
+        CREATE TABLE \`marketplace_publisher_key\` (
+          \`key_id\` text PRIMARY KEY,
+          \`publisher_id\` text NOT NULL,
+          \`publisher_name\` text NOT NULL,
+          \`public_key\` text NOT NULL,
+          \`fingerprint\` text NOT NULL,
+          \`status\` text NOT NULL,
+          \`source\` text NOT NULL,
+          \`time_revoked\` integer,
+          \`time_created\` integer NOT NULL,
+          \`time_updated\` integer NOT NULL
+        );
+      `)
+      yield* tx.run(`
         CREATE TABLE \`marketplace_version\` (
           \`plugin_id\` text NOT NULL,
           \`version\` text NOT NULL,
@@ -530,6 +544,9 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
       yield* tx.run(`CREATE UNIQUE INDEX \`machine_key_idx\` ON \`machine\` (\`key\`);`)
       yield* tx.run(`CREATE INDEX \`marketplace_audit_plugin_idx\` ON \`marketplace_audit\` (\`plugin_id\`);`)
       yield* tx.run(`CREATE INDEX \`marketplace_plugin_category_idx\` ON \`marketplace_plugin\` (\`category\`);`)
+      yield* tx.run(
+        `CREATE INDEX \`marketplace_publisher_key_publisher_idx\` ON \`marketplace_publisher_key\` (\`publisher_id\`);`,
+      )
       yield* tx.run(
         `CREATE UNIQUE INDEX \`permission_project_action_resource_idx\` ON \`permission\` (\`project_id\`,\`action\`,\`resource\`);`,
       )

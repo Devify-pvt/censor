@@ -298,6 +298,26 @@ export const Installed = Schema.Struct({
   timeUpdated: Schema.Number,
 }).annotate({ identifier: "Marketplace.Installed" })
 
+/**
+ * A publisher signing key as Censor stores it. A revoked key stays stored (and stays in the
+ * verifier's key list, so it is rejected rather than treated as unknown).
+ */
+export interface TrustKey extends Schema.Schema.Type<typeof TrustKey> {}
+export const TrustKey = Schema.Struct({
+  publisherID: Schema.String,
+  publisherName: Schema.String,
+  keyID: Schema.String,
+  publicKey: Schema.String,
+  /** SHA-256 of the public key bytes, lowercase hex. */
+  fingerprint: Schema.String,
+  status: Schema.Literals(["trusted", "revoked"]),
+  /** Who made the decision: an explicit user action, the marketplace, or an administrator. */
+  source: Schema.Literals(["user", "marketplace", "admin"]),
+  timeCreated: Schema.Number,
+  timeRevoked: Schema.Number.pipe(optional),
+  timeUpdated: Schema.Number,
+}).annotate({ identifier: "Marketplace.TrustKey" })
+
 const InstalledEvent = ephemeral({
   type: "marketplace.installed",
   schema: { id: ID, version: Version },

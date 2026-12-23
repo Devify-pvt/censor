@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "8fcde6bc-41db-411c-b215-72c2f82292dd",
-  "prevIds": ["84cdee43-fdf1-4e5d-a919-5e126244029f"],
+  "id": "b33c50b1-7948-438a-b974-af0b1064da16",
+  "prevIds": ["8fcde6bc-41db-411c-b215-72c2f82292dd"],
   "ddl": [
     {
       "name": "account_state",
@@ -86,6 +86,10 @@
     },
     {
       "name": "marketplace_plugin",
+      "entityType": "tables"
+    },
+    {
+      "name": "marketplace_publisher_key",
       "entityType": "tables"
     },
     {
@@ -1789,6 +1793,106 @@
       "name": "time_updated",
       "entityType": "columns",
       "table": "marketplace_plugin"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "key_id",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "publisher_id",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "publisher_name",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "public_key",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "fingerprint",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "status",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "source",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "time_revoked",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "time_created",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "time_updated",
+      "entityType": "columns",
+      "table": "marketplace_publisher_key"
     },
     {
       "type": "text",
@@ -3755,6 +3859,13 @@
       "entityType": "pks"
     },
     {
+      "columns": ["key_id"],
+      "nameExplicit": false,
+      "name": "marketplace_publisher_key_pk",
+      "table": "marketplace_publisher_key",
+      "entityType": "pks"
+    },
+    {
       "columns": ["id"],
       "nameExplicit": false,
       "name": "permission_pk",
@@ -4103,6 +4214,20 @@
       "name": "marketplace_plugin_category_idx",
       "entityType": "indexes",
       "table": "marketplace_plugin"
+    },
+    {
+      "columns": [
+        {
+          "value": "publisher_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "marketplace_publisher_key_publisher_idx",
+      "entityType": "indexes",
+      "table": "marketplace_publisher_key"
     },
     {
       "columns": [
