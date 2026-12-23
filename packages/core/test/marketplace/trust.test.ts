@@ -95,16 +95,44 @@ describe("MarketplaceTrust", () => {
     }),
   )
 
-  it.effect("records trust and revocation in the audit log", () =>
+  it.effect("records trust, revocation and administrative restore in the audit log", () =>
     Effect.gen(function* () {
       const trust = yield* MarketplaceTrust.Service
-      yield* trust.trust({ publisherID: "devify", publisherName: "Devify", keyID: "k1", publicKey: pem(pair().publicKey) })
+      const key = pem(pair().publicKey)
+      yield* trust.trust({ publisherID: "devify", publisherName: "Devify", keyID: "k1", publicKey: key })
       yield* trust.revoke("k1")
+      // An ordinary re-trust is refused and leaves no audit entry.
+      yield* trust.trust({ publisherID: "devify", publisherName: "Devify", keyID: "k1", publicKey: key }).pipe(Effect.flip)
+      // Only an explicit administrative restore brings the key back, and it is audited.
+      yield* trust.trust({ publisherID: "devify", publisherName: "Devify", keyID: "k1", publicKey: key, restore: true })
       const database = yield* Database.Service
       const actions = yield* database.db
         .all(`SELECT action FROM marketplace_audit WHERE plugin_id = 'devify' ORDER BY time_created`)
         .pipe(Effect.orDie)
-      expect(actions).toEqual([{ action: "publisher.trust" }, { action: "publisher.revoke" }])
+      expect(actions).toEqual([{ action: "publisher.trust" }, { action: "publisher.revoke" }, { action: "publisher.restore" }])
+    }),
+  )
+
+  it.effect("refuses to reuse a key id for another publisher or another public key", () =>
+    Effect.gen(function* () {
+      const trust = yield* MarketplaceTrust.Service
+      const key = pem(pair().publicKey)
+      yield* trust.trust({ publisherID: "devify", publisherName: "Devify", keyID: "k1", publicKey: key })
+
+      const otherPublisher = yield* trust
+        .trust({ publisherID: "someone-else", publisherName: "Someone Else", keyID: "k1", publicKey: pem(pair().publicKey) })
+        .pipe(Effect.flip)
+      expect(otherPublisher).toBeInstanceOf(MarketplaceTrust.Conflict)
+
+      const otherKey = yield* trust
+        .trust({ publisherID: "devify", publisherName: "Devify", keyID: "k1", publicKey: pem(pair().publicKey) })
+        .pipe(Effect.flip)
+      expect(otherKey).toBeInstanceOf(MarketplaceTrust.Conflict)
+
+      // The original key is untouched.
+      expect((yield* trust.history("devify")).map((entry) => [entry.keyID, entry.publicKey, entry.status])).toEqual([
+        ["k1", key, "trusted"],
+      ])
     }),
   )
 
@@ -142,6 +170,16 @@ describe("MarketplaceTrust", () => {
         const history = yield* trust.history("devify")
         expect(history.find((entry) => entry.keyID === "revoked")?.status).toBe("revoked")
         expect(history.find((entry) => entry.keyID === "trusted")?.status).toBe("trusted")
+
+        // The verifier honours the durable revocation too: confirmation cannot override it.
+        const refusedSignature = yield* MarketplaceSignature.verify({
+          manifest: {},
+          checksums: new Map(),
+          signature: { publisher: "devify", keyID: "revoked", signature: "unused" },
+          stored: keys,
+          confirm: () => Effect.succeed(true),
+        }).pipe(Effect.flip)
+        expect(refusedSignature).toBeInstanceOf(MarketplaceSignature.Revoked)
 
         // The revocation is durable too: an ordinary re-trust still refuses after the restart.
         const refused = yield* trust

@@ -9,6 +9,7 @@ import { Context, Effect, Exit, Layer, Schema } from "effect"
 import { MarketplaceInstalled } from "./installed.js"
 import { MarketplacePackage } from "./package.js"
 import { MarketplaceSignature } from "./signature.js"
+import { MarketplaceTrust } from "./trust.js"
 
 /** The step a failure happened in; a failed install never reports a later phase. */
 export const Phase = Schema.Literals(["validate", "consent", "stage", "commit", "record", "initialize", "uninstall"]).annotate({
@@ -21,7 +22,18 @@ export class Failed extends Schema.TaggedError<Failed>()("MarketplaceInstallFail
   phase: Phase,
   message: Schema.String,
 }) {}
-export type Error = Failed | MarketplacePackage.Invalid | MarketplaceSignature.Error
+
+/** An update tried to hand a plugin id to a different publisher than the installed one. */
+export class PublisherChanged extends Schema.TaggedError<PublisherChanged>()("MarketplaceInstallPublisherChanged", {
+  id: Schema.String,
+  installed: Schema.String,
+  offered: Schema.String,
+}) {}
+export type Error =
+  | Failed
+  | PublisherChanged
+  | MarketplacePackage.Invalid
+  | MarketplaceSignature.Error
 
 export interface Request {
   readonly source: MarketplacePackage.Source
@@ -49,6 +61,9 @@ const build = (root: Effect.Effect<string, never, Global.Service>) =>
     Service,
     Effect.gen(function* () {
       const installed = yield* MarketplaceInstalled.Service
+      // The package validator resolves publisher trust from this service; the installer provides
+      // the same instance to every validation so install and update share one policy.
+      const trust = yield* MarketplaceTrust.Service
       const base = path.join(yield* root, "marketplace", "plugins")
       const directory: Interface["directory"] = (id, version) => path.join(base, id, version)
 
@@ -72,16 +87,27 @@ const build = (root: Effect.Effect<string, never, Global.Service>) =>
         io(id, phase, `remove ${target}`, () => fs.rm(target, { recursive: true, force: true }))
 
       const install: Interface["install"] = Effect.fn("MarketplaceInstall.install")(function* (request) {
-        const pkg = yield* MarketplacePackage.validate(request.source, request.trust)
+        const pkg = yield* MarketplacePackage.validate(request.source, request.trust).pipe(
+          Effect.provideService(MarketplaceTrust.Service, trust),
+        )
         const id = pkg.manifest.id
         const version = pkg.manifest.version
+        const previous = yield* installed.get(id)
+        // The same policy for install and update: an update may rotate keys, never publishers,
+        // and may never move backwards or silently replace the installed version.
+        if (previous && previous.publisher.id !== pkg.manifest.publisher.id)
+          return yield* new PublisherChanged({
+            id,
+            installed: previous.publisher.id,
+            offered: pkg.manifest.publisher.id,
+          })
+        yield* MarketplaceSignature.noDowngrade({ id, offered: version, current: previous?.version })
         if (!(yield* request.consent(pkg.manifest)))
           return yield* new Failed({ id, phase: "consent", message: "The user declined the requested permissions." })
 
         const target = directory(id, version)
         const staging = `${target}.staging-${crypto.randomUUID()}`
         const backup = `${target}.previous-${crypto.randomUUID()}`
-        const previous = yield* installed.get(id)
         const previousManifest = previous ? yield* installed.manifest(id) : undefined
 
         // Undo, in reverse order of the steps below: the new files, the moved-aside copy, the record.
@@ -140,5 +166,5 @@ export const layer = build(Effect.map(Global.Service, (global) => global.data))
 export const node = makeGlobalNode({
   service: Service,
   layer,
-  deps: [MarketplaceInstalled.node, Global.node],
+  deps: [MarketplaceInstalled.node, MarketplaceTrust.node, Global.node],
 })

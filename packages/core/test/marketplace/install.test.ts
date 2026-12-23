@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import fs from "node:fs/promises"
 import path from "node:path"
-import { createHash } from "node:crypto"
+import { createHash, generateKeyPairSync, sign } from "node:crypto"
 import { Bus } from "@opencode/core/bus"
 import { Database } from "@opencode/core/database/database"
 import { MarketplaceInstall } from "@opencode/core/marketplace/install"
 import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
 import { MarketplacePackage } from "@opencode/core/marketplace/package"
+import { MarketplaceSignature } from "@opencode/core/marketplace/signature"
+import { MarketplaceTrust } from "@opencode/core/marketplace/trust"
 import { Marketplace } from "@opencode/schema/marketplace"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Effect, Layer } from "effect"
@@ -49,11 +51,35 @@ const source = (overrides: Record<string, unknown> = {}, checksums?: boolean): M
 
 const consent = () => Effect.succeed(true)
 
+const keypair = () => generateKeyPairSync("ed25519")
+const pem = (pair: ReturnType<typeof keypair>) => pair.publicKey.export({ type: "spki", format: "pem" }).toString()
+
+// The publisher signs the manifest plus every file hash, exactly as the package format requires.
+const signed = (input: MarketplacePackage.Source, pair: ReturnType<typeof keypair>): MarketplacePackage.Source => {
+  const contents = input.files
+  const checksums = new Map([...contents].map(([name, data]) => [name, sha256(data)] as const))
+  const payload = MarketplaceSignature.payload({ manifest: input.manifest, checksums })
+  return {
+    ...input,
+    checksums,
+    signature: {
+      publisher: "devify",
+      keyID: "k1",
+      publicKey: pem(pair),
+      signature: sign(null, Buffer.from(payload), pair.privateKey).toString("base64"),
+    },
+  }
+}
+
 // A fresh temp root and service graph per test: the installer writes only below it.
-const run = <A, E>(body: (root: string) => Effect.Effect<A, E, MarketplaceInstall.Service | MarketplaceInstalled.Service>) =>
+const run = <A, E>(
+  body: (root: string) => Effect.Effect<A, E, MarketplaceInstall.Service | MarketplaceInstalled.Service | MarketplaceTrust.Service>,
+) =>
   Effect.gen(function* () {
     const tmp = yield* tmpdirScoped()
-    const dependencies = LayerNode.compile(LayerNode.group([MarketplaceInstalled.node, Bus.node, Database.node]))
+    const dependencies = LayerNode.compile(
+      LayerNode.group([MarketplaceInstalled.node, Bus.node, Database.node, MarketplaceTrust.node]),
+    )
     const layer = MarketplaceInstall.make(tmp.path).pipe(Layer.provideMerge(dependencies))
     // The layer provides every dependency; Effect v4 keeps the requirement union invariant, so pin it.
     return yield* body(tmp.path).pipe(Effect.provide(layer)) as Effect.Effect<A, E, never>
@@ -184,21 +210,83 @@ describe("MarketplaceInstall", () => {
     ),
   )
 
-  test("keeps the current files when reinstalling the same version fails", () =>
+  test("rejects reinstalling the same version and keeps the current files", () =>
     run((root) =>
       Effect.gen(function* () {
         const installer = yield* MarketplaceInstall.Service
         yield* installer.install({ source: source(), consent })
-        yield* installer
-          .install({
-            source: source({ description: "changed" }),
-            consent,
-            initialize: () => Effect.fail(new MarketplaceInstall.Failed({ id: "devify.test", phase: "initialize", message: "nope" })),
-          })
+        const error = yield* installer
+          .install({ source: source({ description: "changed" }), consent })
           .pipe(Effect.flip)
+        expect(error).toBeInstanceOf(MarketplaceSignature.Downgrade)
 
         const dir = installer.directory("devify.test" as Marketplace.ID, "1.0.0" as Marketplace.Version)
         expect(yield* Effect.promise(() => fs.readFile(path.join(dir, "logo.png"), "utf8"))).toBe("logo")
+      }),
+    ),
+  )
+
+  test("rejects a downgrade of an installed plugin", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        yield* installer.install({ source: source({ version: "2.0.0" }), consent })
+        const error = yield* installer.install({ source: source({ version: "1.0.0" }), consent }).pipe(Effect.flip)
+        expect(error).toBeInstanceOf(MarketplaceSignature.Downgrade)
+      }),
+    ),
+  )
+
+  test("rejects an update that changes the publisher", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        yield* installer.install({ source: source(), consent })
+        const error = yield* installer
+          .install({
+            source: source({ version: "2.0.0", publisher: { id: "someone-else", name: "Someone Else" } }),
+            consent,
+          })
+          .pipe(Effect.flip)
+        expect(error).toBeInstanceOf(MarketplaceInstall.PublisherChanged)
+        expect(error).toMatchObject({ id: "devify.test", installed: "devify", offered: "someone-else" })
+      }),
+    ),
+  )
+
+  test("rejects an unsigned package when the policy requires a signature", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const error = yield* installer
+          .install({ source: source(), consent, trust: { requireSignature: true } })
+          .pipe(Effect.flip)
+        expect(error).toBeInstanceOf(MarketplacePackage.Invalid)
+        expect((error as MarketplacePackage.Invalid).code).toBe("signature")
+      }),
+    ),
+  )
+
+  test("verifies a signed package against the persistent trust store and keeps a confirmed publisher", () =>
+    run(() =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const trust = yield* MarketplaceTrust.Service
+        const pair = keypair()
+        let asked = 0
+        const confirm = () =>
+          Effect.sync(() => {
+            asked++
+            return true
+          })
+
+        yield* installer.install({ source: signed(source(), pair), consent, trust: { confirm } })
+        expect(asked).toBe(1)
+        expect((yield* trust.history("devify")).map((entry) => [entry.keyID, entry.status])).toEqual([["k1", "trusted"]])
+
+        // The stored key is now authoritative: the update needs no confirmation.
+        yield* installer.install({ source: signed(source({ version: "2.0.0" }), pair), consent })
+        expect(asked).toBe(1)
       }),
     ),
   )

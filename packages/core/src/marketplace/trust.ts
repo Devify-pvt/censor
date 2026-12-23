@@ -19,6 +19,12 @@ export namespace MarketplaceTrust {
     message: Schema.String,
   }) {}
 
+  /** A key id that already belongs to another publisher or another public key. */
+  export class Conflict extends Schema.TaggedError<Conflict>()("MarketplaceTrustConflict", {
+    keyID: Schema.String,
+    message: Schema.String,
+  }) {}
+
   export interface Input {
     readonly publisherID: string
     readonly publisherName: string
@@ -31,7 +37,7 @@ export namespace MarketplaceTrust {
     /** Every stored key, revoked ones included with their revocation time. */
     readonly keys: () => Effect.Effect<ReadonlyArray<MarketplaceSignature.Key>>
     /** Stores or refreshes a trusted key. A revoked key is refused unless `restore` is an admin action. */
-    readonly trust: (input: Input & { readonly restore?: boolean }) => Effect.Effect<void, Revoked>
+    readonly trust: (input: Input & { readonly restore?: boolean }) => Effect.Effect<void, Revoked | Conflict>
     /** Revokes a key; it can never verify again. */
     readonly revoke: (keyID: string, options?: { readonly at?: number; readonly source?: "user" | "admin" }) => Effect.Effect<void>
     /** The publisher's keys, oldest first, including rotated and revoked ones. */
@@ -78,34 +84,60 @@ export namespace MarketplaceTrust {
           }))
         }),
         trust: Effect.fn("MarketplaceTrust.trust")(function* (input) {
-          const existing = yield* db.select().from(PublisherKeyTable).where(eq(PublisherKeyTable.key_id, input.keyID)).get().pipe(Effect.orDie)
-          if (existing?.status === "revoked" && !input.restore)
-            return yield* new Revoked({
-              keyID: input.keyID,
-              message: "The key is revoked; only an authorized administrator can restore it.",
-            })
-          const source = input.restore ? "admin" : (input.source ?? "user")
+          // One transaction: the decision below and its write must not interleave with another
+          // writer, or an ordinary trust could revive a row another fiber just revoked.
           yield* db
-            .insert(PublisherKeyTable)
-            .values({
-              key_id: input.keyID,
-              publisher_id: input.publisherID,
-              publisher_name: input.publisherName,
-              public_key: input.publicKey,
-              fingerprint: fingerprint(input.publicKey),
-              status: "trusted",
-              source,
-            })
-            .onConflictDoUpdate({
-              target: PublisherKeyTable.key_id,
-              set: { status: "trusted", source, time_revoked: null, public_key: input.publicKey },
-            })
-            .run()
-            .pipe(Effect.orDie)
-          yield* audit(input.publisherID, existing?.status === "revoked" ? "publisher.restore" : "publisher.trust", {
-            keyID: input.keyID,
-            source,
-          })
+            .transaction((tx) =>
+              Effect.gen(function* () {
+                const existing = yield* tx
+                  .select()
+                  .from(PublisherKeyTable)
+                  .where(eq(PublisherKeyTable.key_id, input.keyID))
+                  .get()
+                // A key id names one publisher's one key. Rotating a key means a new id, and a
+                // colliding id must never move trust to another publisher or swap the key material.
+                if (existing && (existing.publisher_id !== input.publisherID || existing.public_key !== input.publicKey))
+                  return yield* new Conflict({
+                    keyID: input.keyID,
+                    message: "The key id is already registered to another publisher or another public key.",
+                  })
+                if (existing?.status === "revoked" && !input.restore)
+                  return yield* new Revoked({
+                    keyID: input.keyID,
+                    message: "The key is revoked; only an authorized administrator can restore it.",
+                  })
+                const source = input.restore ? "admin" : (input.source ?? "user")
+                yield* tx
+                  .insert(PublisherKeyTable)
+                  .values({
+                    key_id: input.keyID,
+                    publisher_id: input.publisherID,
+                    publisher_name: input.publisherName,
+                    public_key: input.publicKey,
+                    fingerprint: fingerprint(input.publicKey),
+                    status: "trusted",
+                    source,
+                  })
+                  .onConflictDoUpdate({
+                    target: PublisherKeyTable.key_id,
+                    set: { status: "trusted", source, time_revoked: null },
+                  })
+                  .run()
+                yield* tx
+                  .insert(AuditTable)
+                  .values({
+                    id: crypto.randomUUID(),
+                    plugin_id: input.publisherID,
+                    action: existing?.status === "revoked" ? "publisher.restore" : "publisher.trust",
+                    detail: { keyID: input.keyID, source },
+                  })
+                  .run()
+              }),
+            )
+            .pipe(
+              Effect.catchTag("EffectDrizzleQueryError", (error) => Effect.die(error)),
+              Effect.catchTag("SqlError", (error) => Effect.die(error)),
+            )
         }),
         revoke: Effect.fn("MarketplaceTrust.revoke")(function* (keyID, options) {
           const at = options?.at ?? Date.now()

@@ -21,6 +21,12 @@ export namespace MarketplaceSignature {
   export const Signature = Schema.Struct({
     publisher: Schema.String,
     keyID: Schema.String,
+    /**
+     * The publisher's Ed25519 public key, SPKI PEM or base64 SPKI DER. It is only offered for an
+     * unknown key: a key stored in the trust store always wins, so this can never override a
+     * trusted or revoked key. It is persisted only after the user confirms it.
+     */
+    publicKey: Schema.String.pipe(Schema.optional),
     /** Base64 Ed25519 signature. */
     signature: Schema.String,
   }).annotate({ identifier: "Marketplace.Signature" })
@@ -77,25 +83,56 @@ export namespace MarketplaceSignature {
     readonly manifest: unknown
     readonly checksums: ReadonlyMap<string, string>
     readonly signature: Signature
-    readonly keys: ReadonlyArray<Key>
-    /** Asks the user to trust a publisher with no trusted key yet. */
-    readonly confirm?: (publisher: string, keyID: string) => Effect.Effect<boolean>
+    /**
+     * The persistent trust store's view of every publisher key, revoked ones included. A stored
+     * key always wins over the package's offered key, and a revoked one can never verify.
+     */
+    readonly stored: ReadonlyArray<Key>
+    /**
+     * The confirmation boundary for an unknown key: asks the user. Resolving true authorizes
+     * verification against exactly that key; a revoked key fails instead of being offered.
+     */
+    readonly confirm?: (key: Key) => Effect.Effect<boolean, Invalid | Revoked>
+    /**
+     * Persists a key whose signature just verified. Only called for an unknown key the user
+     * confirmed, so a package that fails verification never leaves trust behind.
+     */
+    readonly remember?: (key: Key) => Effect.Effect<void, Invalid | Revoked>
   }) {
-    const key = input.keys.find((entry) => entry.publisher === input.signature.publisher && entry.keyID === input.signature.keyID)
-    if (!key) {
-      const trusted = input.confirm ? yield* input.confirm(input.signature.publisher, input.signature.keyID) : false
-      if (!trusted) return yield* new Untrusted({ publisher: input.signature.publisher, keyID: input.signature.keyID })
-    } else if (key.revoked !== undefined) {
-      return yield* new Revoked({ publisher: key.publisher, keyID: key.keyID })
+    const known = input.stored.find((entry) => entry.keyID === input.signature.keyID)
+    if (known && known.publisher !== input.signature.publisher)
+      return yield* new Invalid({
+        publisher: input.signature.publisher,
+        keyID: input.signature.keyID,
+        message: `Key ${input.signature.keyID} belongs to publisher ${known.publisher}, not ${input.signature.publisher}.`,
+      })
+    // Revocation comes before confirmation: no answer from the user can restore a revoked key.
+    if (known?.revoked !== undefined)
+      return yield* new Revoked({ publisher: known.publisher, keyID: known.keyID })
+
+    const offered: Key | undefined =
+      known ??
+      (input.signature.publicKey
+        ? {
+            publisher: input.signature.publisher,
+            keyID: input.signature.keyID,
+            publicKey: input.signature.publicKey,
+          }
+        : undefined)
+    if (!offered)
+      return yield* new Untrusted({ publisher: input.signature.publisher, keyID: input.signature.keyID })
+    if (!known) {
+      const confirmed = input.confirm ? yield* input.confirm(offered) : false
+      if (!confirmed)
+        return yield* new Untrusted({ publisher: input.signature.publisher, keyID: input.signature.keyID })
     }
-    const publicKey = key?.publicKey
-    if (!publicKey) return
+
     const valid = yield* Effect.try({
       try: () =>
         cryptoVerify(
           null,
           Buffer.from(payload({ manifest: input.manifest, checksums: input.checksums })),
-          decodeKey(publicKey),
+          decodeKey(offered.publicKey),
           Buffer.from(input.signature.signature, "base64"),
         ),
       catch: (error) =>
@@ -111,6 +148,8 @@ export namespace MarketplaceSignature {
         keyID: input.signature.keyID,
         message: "The signature does not match the package contents.",
       })
+    // Trust is recorded only after the signature proved that the confirmed key signed this package.
+    if (!known && input.remember) yield* input.remember(offered)
   })
 
   /** Numeric semver comparison; a prerelease sorts below its release. */
