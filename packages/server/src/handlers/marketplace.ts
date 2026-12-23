@@ -1,7 +1,12 @@
 import { Flag } from "@opencode/core/flag"
+import { App } from "@opencode/core/app"
 import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
 import { MarketplaceLifecycle } from "@opencode/core/marketplace/lifecycle"
+import { MarketplacePackage } from "@opencode/core/marketplace/package"
+import { MarketplacePackageFile } from "@opencode/core/marketplace/package-file"
+import { MarketplacePublish } from "@opencode/core/marketplace/publish"
 import { MarketplaceRegistry } from "@opencode/core/marketplace/registry"
+import { MarketplaceStore } from "@opencode/core/marketplace/store"
 import { MarketplaceTrust } from "@opencode/core/marketplace/trust"
 import {
   InvalidRequestError,
@@ -11,7 +16,13 @@ import {
   MarketplaceTrustError,
   ServiceUnavailableError,
 } from "@opencode/protocol/errors"
-import type { PackagePayload, PermissionPayload, TrustPayload } from "@opencode/protocol/groups/marketplace"
+import type {
+  PackageInstallPayload,
+  PackagePayload,
+  PermissionPayload,
+  PublishPayload,
+  TrustPayload,
+} from "@opencode/protocol/groups/marketplace"
 import type { Marketplace } from "@opencode/schema/marketplace"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
 import { Effect } from "effect"
@@ -139,11 +150,7 @@ const decodePackage = (payload: PackagePayload) =>
   Effect.gen(function* () {
     const files = new Map<string, Uint8Array>()
     for (const [path, encoded] of Object.entries(payload.files)) {
-      const decoded = yield* Effect.fromResult(Base64.decode(encoded)).pipe(
-        Effect.mapError(
-          () => new InvalidRequestError({ message: `File ${path} is not valid base64.`, kind: "marketplace", field: path }),
-        ),
-      )
+      const decoded = yield* decodeField(encoded, path)
       files.set(path, decoded)
     }
     return {
@@ -154,7 +161,67 @@ const decodePackage = (payload: PackagePayload) =>
     }
   })
 
-/** `marketplace.*` in the `server.experimental` group. */
+const decodeField = (value: string, field: string) =>
+  Effect.fromResult(Base64.decode(value)).pipe(
+    Effect.mapError(
+      () => new InvalidRequestError({ message: `Invalid base64 in ${field}.`, kind: "marketplace", field }),
+    ),
+  )
+
+/** The catalog card for a stored package, with this build's compatibility verdict. */
+const availability = (entry: Marketplace.Package, version: string): Marketplace.PackageAvailability => ({
+  package: entry,
+  ...MarketplacePackage.compatible(entry, { version, platform: MarketplacePackage.hostPlatform }),
+  downloadURL: `/api/experimental/marketplace/packages/${entry.hash}/download`,
+})
+
+const packageFileError = (error: MarketplacePackageFile.Invalid) =>
+  new InvalidRequestError({ message: error.message, kind: "marketplace", field: error.path })
+
+const publishError = (error: MarketplacePublish.Error) => {
+  switch (error._tag) {
+    case "MarketplacePackageFileInvalid":
+      return packageFileError(error)
+    case "MarketplacePackageInvalid":
+      return new InvalidRequestError({ message: error.message, kind: "marketplace", field: error.path })
+    case "MarketplaceSignatureUntrusted":
+    case "MarketplaceSignatureRevoked":
+      return new MarketplaceTrustError({
+        publisher: error.publisher,
+        keyID: error.keyID,
+        message: "The publisher key is not trusted, or it is revoked.",
+      })
+    case "MarketplaceSignatureInvalid":
+      return new InvalidRequestError({ message: error.message, kind: "marketplace" })
+    case "MarketplaceStoreConflict":
+      return new MarketplaceOperationError({
+        pluginID: error.pluginID,
+        operation: "publish",
+        message: error.message,
+      })
+    default:
+      return new MarketplaceOperationError({
+        pluginID: "unknown",
+        operation: "publish",
+        message: String((error as { message?: string }).message ?? error),
+      })
+  }
+}
+
+const packageNotFound = (hash: string) =>
+  new MarketplaceNotFoundError({ pluginID: hash, message: `Package not found: ${hash}` })
+
+/** Withdrawal and revocation keep the row; only its status moves. */
+const movePackage = (hash: string, action: "withdraw" | "revoke") =>
+  Effect.gen(function* () {
+    const store = yield* MarketplaceStore.Service
+    if (!(yield* store.metadata(hash))) return yield* packageNotFound(hash)
+    if (action === "withdraw") yield* store.withdraw(hash)
+    else yield* store.revoke(hash)
+    return HttpApiSchema.NoContent.make()
+  })
+
+/** `marketplace.*` in the `server.marketplace` group. */
 export const makeMarketplace = Effect.gen(function* () {
   const status = (pluginID: Marketplace.ID) =>
     Effect.gen(function* () {
@@ -207,6 +274,85 @@ export const makeMarketplace = Effect.gen(function* () {
           return statuses.filter((entry) => entry !== undefined)
         }),
       ),
+    packages: (pluginID: Marketplace.ID) =>
+      guard(
+        Effect.gen(function* () {
+          const store = yield* MarketplaceStore.Service
+          const app = yield* App.Service
+          const versions = yield* store.versions(pluginID)
+          return versions.map((entry) => availability(entry, app.version))
+        }),
+      ),
+    packageMetadata: (hash: string) =>
+      guard(
+        Effect.gen(function* () {
+          const store = yield* MarketplaceStore.Service
+          const app = yield* App.Service
+          const entry = yield* store.metadata(hash)
+          if (!entry) return yield* packageNotFound(hash)
+          return availability(entry, app.version)
+        }),
+      ),
+    packageDownload: (hash: string) =>
+      guard(
+        Effect.gen(function* () {
+          const store = yield* MarketplaceStore.Service
+          const bytes = yield* store.archive(hash).pipe(
+            Effect.catchTag("MarketplaceStoreGone", (error) =>
+              Effect.fail(new MarketplaceOperationError({ pluginID: hash, operation: "download", message: error.message })),
+            ),
+          )
+          if (!bytes) return yield* packageNotFound(hash)
+          return { data: { package: Base64.encode(bytes), checksum: hash, size: bytes.byteLength } }
+        }),
+      ),
+    publishPackage: (payload: PublishPayload) =>
+      guard(
+        Effect.gen(function* () {
+          const bytes = yield* decodeField(payload.package, "package")
+          const publish = yield* MarketplacePublish.Service
+          return yield* publish
+            .publish({
+              archive: bytes,
+              ...(payload.channel ? { channel: payload.channel } : {}),
+              ...(payload.notes ? { notes: payload.notes } : {}),
+            })
+            .pipe(Effect.catch((error) => Effect.fail(publishError(error))))
+        }),
+      ),
+    installPackage: (hash: string, payload: PackageInstallPayload) =>
+      guard(
+        Effect.gen(function* () {
+          const store = yield* MarketplaceStore.Service
+          const bytes = yield* store.archive(hash).pipe(
+            Effect.catchTag("MarketplaceStoreGone", (error) =>
+              Effect.fail(new MarketplaceOperationError({ pluginID: hash, operation: "install", message: error.message })),
+            ),
+          )
+          if (!bytes) return yield* packageNotFound(hash)
+          const decoded = yield* MarketplacePackageFile
+            .decode(bytes)
+            .pipe(Effect.catch((error) => Effect.fail(packageFileError(error))))
+          const lifecycle = yield* MarketplaceLifecycle.Service
+          const record = yield* lifecycle
+            .install({
+              source: decoded.source,
+              trust: {
+                requireSignature: true,
+                ...(payload.confirmPublisher ? { confirm: () => Effect.succeed(true) } : {}),
+              },
+              consent: () => Effect.succeed(payload.consent),
+            })
+            .pipe(
+              Effect.catch((error) =>
+                Effect.fail(mapError((rawID(decoded.source.manifest) ?? "unknown") as Marketplace.ID, error)),
+              ),
+            )
+          return yield* status(record.id)
+        }),
+      ),
+    withdrawPackage: (hash: string) => guard(movePackage(hash, "withdraw")),
+    revokePackage: (hash: string) => guard(movePackage(hash, "revoke")),
     status: (pluginID: Marketplace.ID) => guard(status(pluginID)),
     operation: (pluginID: Marketplace.ID) =>
       guard(
@@ -360,5 +506,12 @@ export const MarketplaceHandler = HttpApiBuilder.group(Api, "server.marketplace"
       .handle("marketplace.publishers", () => marketplace.publishers())
       .handle("marketplace.publisher.trust", (ctx) => marketplace.trustPublisher(ctx.payload))
       .handle("marketplace.publisher.revoke", (ctx) => marketplace.revokePublisher(ctx.params.keyID))
+      .handle("marketplace.packages", (ctx) => marketplace.packages(ctx.params.pluginID))
+      .handle("marketplace.package", (ctx) => marketplace.packageMetadata(ctx.params.hash))
+      .handle("marketplace.package.download", (ctx) => marketplace.packageDownload(ctx.params.hash))
+      .handle("marketplace.package.publish", (ctx) => marketplace.publishPackage(ctx.payload))
+      .handle("marketplace.package.install", (ctx) => marketplace.installPackage(ctx.params.hash, ctx.payload))
+      .handle("marketplace.package.withdraw", (ctx) => marketplace.withdrawPackage(ctx.params.hash))
+      .handle("marketplace.package.revoke", (ctx) => marketplace.revokePackage(ctx.params.hash))
   }),
 )

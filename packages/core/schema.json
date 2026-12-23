@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "07ed51f0-248e-489a-906b-eccc697eeea7",
-  "prevIds": ["1431170c-459f-4b8e-85ba-92eefbee5241"],
+  "id": "e87244b6-2cb0-4c1a-b7ab-d4b17ae18fb4",
+  "prevIds": ["07ed51f0-248e-489a-906b-eccc697eeea7"],
   "ddl": [
     {
       "name": "account_state",
@@ -78,6 +78,10 @@
     },
     {
       "name": "marketplace_installed",
+      "entityType": "tables"
+    },
+    {
+      "name": "marketplace_package",
       "entityType": "tables"
     },
     {
@@ -1693,6 +1697,166 @@
       "name": "time_updated",
       "entityType": "columns",
       "table": "marketplace_installed"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "hash",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "plugin_id",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "version",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "publisher_id",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "publisher_name",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "key_id",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "public_key",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "signature",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "manifest",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "size",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'stable'",
+      "generated": null,
+      "name": "channel",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'published'",
+      "generated": null,
+      "name": "status",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "notes",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "time_withdrawn",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "time_created",
+      "entityType": "columns",
+      "table": "marketplace_package"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "time_updated",
+      "entityType": "columns",
+      "table": "marketplace_package"
     },
     {
       "type": "text",
@@ -3912,6 +4076,13 @@
       "entityType": "pks"
     },
     {
+      "columns": ["hash"],
+      "nameExplicit": false,
+      "name": "marketplace_package_pk",
+      "table": "marketplace_package",
+      "entityType": "pks"
+    },
+    {
       "columns": ["id"],
       "nameExplicit": false,
       "name": "marketplace_plugin_pk",
@@ -4260,6 +4431,38 @@
       "name": "marketplace_audit_plugin_idx",
       "entityType": "indexes",
       "table": "marketplace_audit"
+    },
+    {
+      "columns": [
+        {
+          "value": "plugin_id",
+          "isExpression": false
+        },
+        {
+          "value": "version",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "name": "marketplace_package_version_idx",
+      "entityType": "indexes",
+      "table": "marketplace_package"
+    },
+    {
+      "columns": [
+        {
+          "value": "plugin_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "marketplace_package_plugin_idx",
+      "entityType": "indexes",
+      "table": "marketplace_package"
     },
     {
       "columns": [

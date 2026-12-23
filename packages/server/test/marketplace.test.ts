@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+import { describe, expect, setDefaultTimeout } from "bun:test"
 import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -6,6 +6,7 @@ import { Global } from "@opencode/util/global"
 import { Credential } from "@opencode/core/credential"
 import { MarketplaceMcp } from "@opencode/core/marketplace/capabilities/mcp"
 import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
+import { MarketplacePackageFile } from "@opencode/core/marketplace/package-file"
 import { MarketplaceSignature } from "@opencode/core/marketplace/signature"
 import { MarketplaceTrust } from "@opencode/core/marketplace/trust"
 import { Context, Effect, Scope } from "effect"
@@ -14,6 +15,9 @@ import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
 import { recoverMarketplace } from "../src/process"
+
+// Every test here boots a full Location and route graph; the default 5 s is too tight on Windows.
+setDefaultTimeout(60_000)
 
 const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex")
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -71,6 +75,25 @@ const body = (input: ReturnType<typeof signed>, options: { confirm?: boolean } =
   consent: true,
   ...(options.confirm ? { confirmPublisher: true } : {}),
 })
+
+// A signed package archive, exactly as the publisher workflow produces it.
+const packageOf = (pair: ReturnType<typeof keypair>, overrides: Record<string, unknown> = {}) =>
+  Effect.gen(function* () {
+    const input = source(overrides)
+    const checksums = new Map([...input.files].map(([name, data]) => [name, sha256(data)] as const))
+    const payload = MarketplaceSignature.payload({ manifest: input.manifest, checksums })
+    return yield* MarketplacePackageFile.encode({
+      manifest: input.manifest,
+      files: input.files,
+      metadata: {
+        format: 1,
+        publisher: { id: "devify", name: "Devify" },
+        keyID: "k1",
+        publicKey: pem(pair.publicKey),
+        signature: sign(null, Buffer.from(payload), pair.privateKey).toString("base64"),
+      },
+    })
+  })
 
 interface Server {
   readonly handler: (request: Request) => Promise<Response>
@@ -184,6 +207,11 @@ describe("Marketplace API", () => {
           })
           expect(authorized.status).toBe(200)
           expect(authorized.body).toEqual([])
+          // Package downloads are private storage behind the same authentication.
+          const download = yield* call(server, "GET", `/api/experimental/marketplace/packages/${"0".repeat(64)}/download`, {
+            auth: false,
+          })
+          expect(download.status).toBe(401)
         }),
       )
       yield* withServer({ password: "secret", flag: false }, (server) =>
@@ -386,6 +414,53 @@ describe("Marketplace API", () => {
         expect((yield* server.installed.audit(stale)).map((entry) => entry.action)).toContain("uninstall")
         // Repeated recovery is a no-op.
         yield* server.recover()
+      }),
+    ))
+
+  it.live("publishes, downloads, installs and withdraws a signed package", () =>
+    withServer({}, (server) =>
+      Effect.gen(function* () {
+        const pair = keypair()
+        yield* seed(server.trust, pair)
+        const archive = yield* packageOf(pair)
+        const hash = MarketplacePackageFile.checksum(archive)
+        const encoded = Base64.encode(archive)
+
+        const published = yield* call(server, "POST", "/api/experimental/marketplace/packages", {
+          body: { package: encoded, channel: "beta", notes: "First" },
+        })
+        expect(published.status).toBe(200)
+        expect(published.body).toMatchObject({ hash, pluginID: "devify.api", version: "1.0.0", channel: "beta" })
+
+        // An existing version can never be replaced, even with identical metadata.
+        const replacement = yield* packageOf(pair, { description: "changed" })
+        const replaced = yield* call(server, "POST", "/api/experimental/marketplace/packages", {
+          body: { package: Base64.encode(replacement) },
+        })
+        expect(replaced.status).toBe(409)
+
+        const versions = yield* call(server, "GET", "/api/experimental/marketplace/plugins/devify.api/packages")
+        expect(versions.status).toBe(200)
+        expect(versions.body).toHaveLength(1)
+        expect(versions.body[0]).toMatchObject({ compatible: true, package: { hash, status: "published" } })
+        expect(versions.body[0].downloadURL).toBe(`/api/experimental/marketplace/packages/${hash}/download`)
+
+        const download = yield* call(server, "GET", `/api/experimental/marketplace/packages/${hash}/download`)
+        expect(download.status).toBe(200)
+        expect(download.body.data).toEqual({ package: encoded, checksum: hash, size: archive.byteLength })
+
+        const installed = yield* call(server, "POST", `/api/experimental/marketplace/packages/${hash}/install`, {
+          body: { consent: true },
+        })
+        expect(installed.status).toBe(200)
+        expect(installed.body.data.lifecycle).toBe("Active")
+
+        const withdrawn = yield* call(server, "POST", `/api/experimental/marketplace/packages/${hash}/withdraw`)
+        expect(withdrawn.status).toBe(204)
+        const refused = yield* call(server, "GET", `/api/experimental/marketplace/packages/${hash}/download`)
+        expect(refused.status).toBe(409)
+        const listed = yield* call(server, "GET", "/api/experimental/marketplace/plugins/devify.api/packages")
+        expect(listed.body[0].package.status).toBe("withdrawn")
       }),
     ))
 })

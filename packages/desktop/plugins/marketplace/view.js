@@ -260,12 +260,66 @@ function details(env, entry) {
         latest.permissions && latest.permissions.length > 0
             ? ui.text(`${env.I18n.T("marketplace.permissions")}: ${latest.permissions.join(", ")}`, FAINT)
             : null,
-        // The catalog has no signed package source to install from yet; saying so is better
-        // than an install button that cannot honestly complete.
-        ui.col({ w: "full", gap: 6, px: 12, py: 10, radius: 6, fill: "surface-1" }, [
+        packageSection(env, plugin),
+    ]);
+}
+
+const cards = Object.freeze({ w: "full", gap: 6, px: 12, py: 10, radius: 6, fill: "surface-1" });
+
+function formatSize(size) {
+    if (typeof size !== "number" || size <= 0) return "";
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// Published versions of this plugin, from the server's immutable package store. The install
+// action goes through the server lifecycle: signature and persistent trust are re-checked there.
+function packageSection(env, plugin) {
+    const s = env.state.packages;
+    if (s.status === "loading") return ui.row({ w: "full", py: 12, center: true }, [ui.loader({ size: 14 })]);
+    if (s.status === "failed") return ui.text(String(s.error || ""), FAINT);
+    if (s.items.length === 0) {
+        return ui.col(cards, [
             ui.text(env.I18n.T("install.unavailable"), TITLE),
             ui.text(env.I18n.T("install.unavailable.hint"), MUTED),
+        ]);
+    }
+    return ui.col({ w: "full", gap: 6 }, [
+        ui.text(env.I18n.T("package.available"), TITLE),
+        ...s.items.map((entry, i) => packageRow(env, entry, i)),
+    ]);
+}
+
+function packageRow(env, entry, i) {
+    const pkg = entry.package || {};
+    const status = pkg.status || "published";
+    const busy = env.state.action.status === "running" && env.state.action.id === pkg.hash;
+    const error =
+        env.state.action.status === "failed" && env.state.action.id === pkg.hash ? env.state.action.error : null;
+    const tone = status === "published" ? "success" : status === "revoked" ? "danger" : "warning";
+    return ui.col({ ...cards, key: `package-${i}` }, [
+        ui.row({ w: "full", gap: 8, align: "center" }, [
+            ui.text(String(pkg.version || ""), TITLE),
+            ui.badge({ text: status, variant: tone }),
+            ui.badge({ text: String(pkg.channel || "stable"), variant: "subtle" }),
+            entry.compatible ? null : ui.badge({ text: env.I18n.T("package.incompatible"), variant: "warning" }),
+            ui.spacer({ grow: 1 }),
+            status === "published" && entry.compatible
+                ? ui.button({
+                      key: `install-package-${i}`,
+                      text: env.I18n.T("action.install"),
+                      variant: "neutral",
+                      size: "small",
+                      disabled: busy,
+                      onPress: () => env.installPackage(entry),
+                  })
+                : null,
+            busy ? ui.loader({ size: 12 }) : null,
         ]),
+        ui.text([formatSize(pkg.size), String(pkg.keyID || "")].filter(Boolean).join(" · "), FAINT),
+        entry.compatible ? null : ui.text((entry.reasons || []).join(" "), FAINT),
+        error ? ui.text(String(error), { ...FAINT, color: "status-danger" }) : null,
     ]);
 }
 

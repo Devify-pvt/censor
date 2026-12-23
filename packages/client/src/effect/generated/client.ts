@@ -216,6 +216,20 @@ import type {
   ExperimentalServerMarketplacePublisherTrustOutput,
   ExperimentalServerMarketplacePublisherRevokeInput,
   ExperimentalServerMarketplacePublisherRevokeOutput,
+  ExperimentalServerMarketplacePackagesInput,
+  ExperimentalServerMarketplacePackagesOutput,
+  ExperimentalServerMarketplacePackageInput,
+  ExperimentalServerMarketplacePackageOutput,
+  ExperimentalServerMarketplacePackageDownloadInput,
+  ExperimentalServerMarketplacePackageDownloadOutput,
+  ExperimentalServerMarketplacePackagePublishInput,
+  ExperimentalServerMarketplacePackagePublishOutput,
+  ExperimentalServerMarketplacePackageInstallInput,
+  ExperimentalServerMarketplacePackageInstallOutput,
+  ExperimentalServerMarketplacePackageWithdrawInput,
+  ExperimentalServerMarketplacePackageWithdrawOutput,
+  ExperimentalServerMarketplacePackageRevokeInput,
+  ExperimentalServerMarketplacePackageRevokeOutput,
   CredentialListOutput,
   CredentialCreateInput,
   CredentialCreateOutput,
@@ -1628,6 +1642,75 @@ const EndpointExperimentalServerMarketplacePublisherRevoke =
       }).pipe(Effect.mapError(mapClientError)),
     )
 
+const EndpointExperimentalServerMarketplacePackages =
+  (raw: RawClient["server.marketplace"]) => (input: ExperimentalServerMarketplacePackagesInput) =>
+    preserveEffect<ExperimentalServerMarketplacePackagesOutput>()(
+      raw["marketplace.packages"]({
+        params: { pluginID: input["pluginID"] },
+        query: { location: input["location"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalServerMarketplacePackage =
+  (raw: RawClient["server.marketplace"]) => (input: ExperimentalServerMarketplacePackageInput) =>
+    preserveEffect<ExperimentalServerMarketplacePackageOutput>()(
+      raw["marketplace.package"]({ params: { hash: input["hash"] }, query: { location: input["location"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
+    )
+
+const EndpointExperimentalServerMarketplacePackageDownload =
+  (raw: RawClient["server.marketplace"]) => (input: ExperimentalServerMarketplacePackageDownloadInput) =>
+    preserveEffect<ExperimentalServerMarketplacePackageDownloadOutput>()(
+      raw["marketplace.package.download"]({
+        params: { hash: input["hash"] },
+        query: { location: input["location"] },
+      }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
+const EndpointExperimentalServerMarketplacePackagePublish =
+  (raw: RawClient["server.marketplace"]) => (input: ExperimentalServerMarketplacePackagePublishInput) =>
+    preserveEffect<ExperimentalServerMarketplacePackagePublishOutput>()(
+      raw["marketplace.package.publish"]({
+        query: { location: input["location"] },
+        payload: { package: input["package"], channel: input["channel"], notes: input["notes"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalServerMarketplacePackageInstall =
+  (raw: RawClient["server.marketplace"]) => (input: ExperimentalServerMarketplacePackageInstallInput) =>
+    preserveEffect<ExperimentalServerMarketplacePackageInstallOutput>()(
+      raw["marketplace.package.install"]({
+        params: { hash: input["hash"] },
+        query: { location: input["location"] },
+        payload: { consent: input["consent"], confirmPublisher: input["confirmPublisher"] },
+      }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
+const EndpointExperimentalServerMarketplacePackageWithdraw =
+  (raw: RawClient["server.marketplace"]) => (input: ExperimentalServerMarketplacePackageWithdrawInput) =>
+    preserveEffect<ExperimentalServerMarketplacePackageWithdrawOutput>()(
+      raw["marketplace.package.withdraw"]({
+        params: { hash: input["hash"] },
+        query: { location: input["location"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalServerMarketplacePackageRevoke =
+  (raw: RawClient["server.marketplace"]) => (input: ExperimentalServerMarketplacePackageRevokeInput) =>
+    preserveEffect<ExperimentalServerMarketplacePackageRevokeOutput>()(
+      raw["marketplace.package.revoke"]({
+        params: { hash: input["hash"] },
+        query: { location: input["location"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
 const adaptGroupExperimentalServerMarketplace = (raw: RawClient["server.marketplace"]) => ({
   categories: EndpointExperimentalServerMarketplaceCategories(raw),
   search: EndpointExperimentalServerMarketplaceSearch(raw),
@@ -1645,6 +1728,13 @@ const adaptGroupExperimentalServerMarketplace = (raw: RawClient["server.marketpl
   publishers: EndpointExperimentalServerMarketplacePublishers(raw),
   publisherTrust: EndpointExperimentalServerMarketplacePublisherTrust(raw),
   publisherRevoke: EndpointExperimentalServerMarketplacePublisherRevoke(raw),
+  packages: EndpointExperimentalServerMarketplacePackages(raw),
+  package: EndpointExperimentalServerMarketplacePackage(raw),
+  packageDownload: EndpointExperimentalServerMarketplacePackageDownload(raw),
+  packagePublish: EndpointExperimentalServerMarketplacePackagePublish(raw),
+  packageInstall: EndpointExperimentalServerMarketplacePackageInstall(raw),
+  packageWithdraw: EndpointExperimentalServerMarketplacePackageWithdraw(raw),
+  packageRevoke: EndpointExperimentalServerMarketplacePackageRevoke(raw),
 })
 
 const EndpointCredentialList = (raw: RawClient["server.credential"]) => () =>

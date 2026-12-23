@@ -68,6 +68,31 @@ export const PermissionPayload = Schema.Struct({
 }).annotate({ identifier: "Marketplace.PermissionPayload" })
 export type PermissionPayload = typeof PermissionPayload.Type
 
+/** A package archive's content address. */
+export const PackageHash = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)).annotate({
+  identifier: "Marketplace.PackageHash",
+})
+
+export const PublishPayload = Schema.Struct({
+  /** Base64 signed package archive (format 1: plugin.json, signature.json and the files). */
+  package: Schema.String,
+  channel: Schema.Literals(["stable", "beta", "dev"]).pipe(Schema.optional),
+  notes: Schema.String.pipe(Schema.optional),
+}).annotate({ identifier: "Marketplace.PublishPayload" })
+export type PublishPayload = typeof PublishPayload.Type
+
+export const PackageInstallPayload = Schema.Struct({
+  consent: Schema.Boolean,
+  confirmPublisher: Schema.Boolean.pipe(Schema.optional),
+}).annotate({ identifier: "Marketplace.PackageInstallPayload" })
+export type PackageInstallPayload = typeof PackageInstallPayload.Type
+
+export const PackageDownload = Schema.Struct({
+  package: Schema.String,
+  checksum: Schema.String,
+  size: Schema.Int,
+}).annotate({ identifier: "Marketplace.PackageDownload" })
+
 const status = Schema.Struct({ data: Marketplace.Status })
 const operation = Schema.Struct({
   data: Schema.Struct({
@@ -283,6 +308,91 @@ export const MarketplaceEndpoints = [
     .annotateMerge(locationQueryOpenApi)
     .annotateMerge(
       annotations("publisherRevoke", "Revoke a publisher key", "Revoke a key: it can never verify again, even with confirmation."),
+    ),
+  HttpApiEndpoint.get("marketplace.packages", "/api/experimental/marketplace/plugins/:pluginID/packages", {
+    params: Schema.Struct({ pluginID: Marketplace.ID }),
+    query: LocationQuery,
+    success: Marketplace.PackageAvailability.pipe(Schema.Array),
+    error: ServiceUnavailableError,
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "packages",
+        "List published package versions",
+        "List every published, withdrawn or revoked package version of a plugin with its checksum, size, channel and compatibility.",
+      ),
+    ),
+  HttpApiEndpoint.get("marketplace.package", "/api/experimental/marketplace/packages/:hash", {
+    params: Schema.Struct({ hash: PackageHash }),
+    query: LocationQuery,
+    success: Marketplace.PackageAvailability,
+    error: [MarketplaceNotFoundError, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(annotations("package", "Get package metadata", "Read one package version's metadata, status and compatibility.")),
+  HttpApiEndpoint.get("marketplace.package.download", "/api/experimental/marketplace/packages/:hash/download", {
+    params: Schema.Struct({ hash: PackageHash }),
+    query: LocationQuery,
+    success: Schema.Struct({ data: PackageDownload }),
+    error: [MarketplaceNotFoundError, MarketplaceOperationError, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "packageDownload",
+        "Download a package",
+        "Download a published package archive as base64 with its checksum. Withdrawn and revoked versions are refused. The caller must verify the checksum before handing it to the installer.",
+      ),
+    ),
+  HttpApiEndpoint.post("marketplace.package.publish", "/api/experimental/marketplace/packages", {
+    query: LocationQuery,
+    payload: PublishPayload,
+    success: Marketplace.Package,
+    error: [InvalidRequestError, MarketplaceOperationError, MarketplaceTrustError, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "packagePublish",
+        "Publish a package version",
+        "Validate the signed archive, verify its Ed25519 signature against persistent publisher trust, and store it immutably. A version is never replaced; withdraw or revoke it instead.",
+      ),
+    ),
+  HttpApiEndpoint.post("marketplace.package.install", "/api/experimental/marketplace/packages/:hash/install", {
+    params: Schema.Struct({ hash: PackageHash }),
+    query: LocationQuery,
+    payload: PackageInstallPayload,
+    success: status,
+    error: [...lifecycleErrors, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations(
+        "packageInstall",
+        "Install a published package",
+        "Decode the stored archive and run the normal lifecycle install with mandatory signature verification, consent and the unknown-publisher confirmation boundary.",
+      ),
+    ),
+  HttpApiEndpoint.post("marketplace.package.withdraw", "/api/experimental/marketplace/packages/:hash/withdraw", {
+    params: Schema.Struct({ hash: PackageHash }),
+    query: LocationQuery,
+    success: HttpApiSchema.NoContent,
+    error: [MarketplaceNotFoundError, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations("packageWithdraw", "Withdraw a package version", "Stop downloads while keeping the version's history and metadata."),
+    ),
+  HttpApiEndpoint.post("marketplace.package.revoke", "/api/experimental/marketplace/packages/:hash/revoke", {
+    params: Schema.Struct({ hash: PackageHash }),
+    query: LocationQuery,
+    success: HttpApiSchema.NoContent,
+    error: [MarketplaceNotFoundError, ServiceUnavailableError],
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      annotations("packageRevoke", "Revoke a package version", "A stronger withdrawal: the version can never be downloaded again."),
     ),
 ] as const
 

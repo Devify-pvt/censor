@@ -57,7 +57,7 @@ export namespace MarketplacePackage {
   export const MAX_FILE_BYTES = 8 * 1024 * 1024
   export const MAX_TOTAL_BYTES = 32 * 1024 * 1024
 
-  const safe = (path: string) =>
+  export const safePath = (path: string) =>
     path.length > 0 &&
     path.length <= 512 &&
     !path.includes("\\") &&
@@ -94,7 +94,7 @@ export namespace MarketplacePackage {
 
     let total = 0
     for (const [path, bytes] of source.files) {
-      if (!safe(path)) return yield* new Invalid({ code: "path", path, message: "Unsafe package path." })
+      if (!safePath(path)) return yield* new Invalid({ code: "path", path, message: "Unsafe package path." })
       if (bytes.byteLength > MAX_FILE_BYTES)
         return yield* new Invalid({ code: "size", path, message: "File is larger than 8 MiB." })
       total += bytes.byteLength
@@ -202,4 +202,23 @@ export namespace MarketplacePackage {
 
     return { manifest, files: source.files }
   })
+
+  /**
+   * Whether this Censor build and platform can run a package. Compatibility is advisory: the
+   * installer still validates the package, and a registry entry may be stale.
+   */
+  export const compatible = (
+    target: { readonly platforms: ReadonlyArray<Marketplace.Platform>; readonly minCensorVersion: string },
+    host: { readonly version: string; readonly platform: Marketplace.Platform },
+  ) => {
+    const reasons: string[] = []
+    if (!target.platforms.includes(host.platform)) reasons.push(`This plugin does not support ${host.platform}.`)
+    if (host.version !== "unknown" && MarketplaceSignature.compare(host.version, target.minCensorVersion) < 0)
+      reasons.push(`Requires Censor ${target.minCensorVersion} or newer.`)
+    return { compatible: reasons.length === 0, reasons }
+  }
+
+  /** The platform this process runs on, in manifest terms. */
+  export const hostPlatform: Marketplace.Platform =
+    process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "linux"
 }

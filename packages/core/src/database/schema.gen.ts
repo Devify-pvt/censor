@@ -241,6 +241,26 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
         );
       `)
       yield* tx.run(`
+        CREATE TABLE \`marketplace_package\` (
+          \`hash\` text PRIMARY KEY,
+          \`plugin_id\` text NOT NULL,
+          \`version\` text NOT NULL,
+          \`publisher_id\` text NOT NULL,
+          \`publisher_name\` text NOT NULL,
+          \`key_id\` text NOT NULL,
+          \`public_key\` text,
+          \`signature\` text NOT NULL,
+          \`manifest\` text NOT NULL,
+          \`size\` integer NOT NULL,
+          \`channel\` text DEFAULT 'stable' NOT NULL,
+          \`status\` text DEFAULT 'published' NOT NULL,
+          \`notes\` text,
+          \`time_withdrawn\` integer,
+          \`time_created\` integer NOT NULL,
+          \`time_updated\` integer NOT NULL
+        );
+      `)
+      yield* tx.run(`
         CREATE TABLE \`marketplace_permission\` (
           \`plugin_id\` text NOT NULL,
           \`permission\` text NOT NULL,
@@ -549,6 +569,10 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
       yield* tx.run(`CREATE INDEX \`job_id_idx\` ON \`job\` (\`id\`);`)
       yield* tx.run(`CREATE UNIQUE INDEX \`machine_key_idx\` ON \`machine\` (\`key\`);`)
       yield* tx.run(`CREATE INDEX \`marketplace_audit_plugin_idx\` ON \`marketplace_audit\` (\`plugin_id\`);`)
+      yield* tx.run(
+        `CREATE UNIQUE INDEX \`marketplace_package_version_idx\` ON \`marketplace_package\` (\`plugin_id\`,\`version\`);`,
+      )
+      yield* tx.run(`CREATE INDEX \`marketplace_package_plugin_idx\` ON \`marketplace_package\` (\`plugin_id\`);`)
       yield* tx.run(`CREATE INDEX \`marketplace_plugin_category_idx\` ON \`marketplace_plugin\` (\`category\`);`)
       yield* tx.run(
         `CREATE INDEX \`marketplace_publisher_key_publisher_idx\` ON \`marketplace_publisher_key\` (\`publisher_id\`);`,

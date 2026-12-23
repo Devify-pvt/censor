@@ -210,6 +210,20 @@ import type {
   ExperimentalServerMarketplacePublisherTrustOutput,
   ExperimentalServerMarketplacePublisherRevokeInput,
   ExperimentalServerMarketplacePublisherRevokeOutput,
+  ExperimentalServerMarketplacePackagesInput,
+  ExperimentalServerMarketplacePackagesOutput,
+  ExperimentalServerMarketplacePackageInput,
+  ExperimentalServerMarketplacePackageOutput,
+  ExperimentalServerMarketplacePackageDownloadInput,
+  ExperimentalServerMarketplacePackageDownloadOutput,
+  ExperimentalServerMarketplacePackagePublishInput,
+  ExperimentalServerMarketplacePackagePublishOutput,
+  ExperimentalServerMarketplacePackageInstallInput,
+  ExperimentalServerMarketplacePackageInstallOutput,
+  ExperimentalServerMarketplacePackageWithdrawInput,
+  ExperimentalServerMarketplacePackageWithdrawOutput,
+  ExperimentalServerMarketplacePackageRevokeInput,
+  ExperimentalServerMarketplacePackageRevokeOutput,
   CredentialListOutput,
   CredentialCreateInput,
   CredentialCreateOutput,
@@ -1814,6 +1828,92 @@ export function make(options: ClientOptions) {
               query: { location: input["location"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 403, 404, 503],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        packages: (input: ExperimentalServerMarketplacePackagesInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalServerMarketplacePackagesOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/marketplace/plugins/${encodeURIComponent(input.pluginID)}/packages`,
+              query: { location: input["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        package: (input: ExperimentalServerMarketplacePackageInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalServerMarketplacePackageOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/marketplace/packages/${encodeURIComponent(input.hash)}`,
+              query: { location: input["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        packageDownload: (input: ExperimentalServerMarketplacePackageDownloadInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalServerMarketplacePackageDownloadOutput }>(
+            {
+              method: "GET",
+              path: `/api/experimental/marketplace/packages/${encodeURIComponent(input.hash)}/download`,
+              query: { location: input["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 409, 503],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        packagePublish: (input: ExperimentalServerMarketplacePackagePublishInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalServerMarketplacePackagePublishOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/marketplace/packages`,
+              query: { location: input["location"] },
+              body: { package: input["package"], channel: input["channel"], notes: input["notes"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 403, 404, 409, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        packageInstall: (input: ExperimentalServerMarketplacePackageInstallInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalServerMarketplacePackageInstallOutput }>(
+            {
+              method: "POST",
+              path: `/api/experimental/marketplace/packages/${encodeURIComponent(input.hash)}/install`,
+              query: { location: input["location"] },
+              body: { consent: input["consent"], confirmPublisher: input["confirmPublisher"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 403, 404, 409, 503],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        packageWithdraw: (input: ExperimentalServerMarketplacePackageWithdrawInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalServerMarketplacePackageWithdrawOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/marketplace/packages/${encodeURIComponent(input.hash)}/withdraw`,
+              query: { location: input["location"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        packageRevoke: (input: ExperimentalServerMarketplacePackageRevokeInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalServerMarketplacePackageRevokeOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/marketplace/packages/${encodeURIComponent(input.hash)}/revoke`,
+              query: { location: input["location"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404, 503],
               empty: true,
             },
             requestOptions,

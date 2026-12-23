@@ -407,6 +407,8 @@ export type MarketplaceTrustKey = {
   timeUpdated: number | "Infinity" | "-Infinity" | "NaN"
 }
 
+export type MarketplacePackageDownload = { package: string; checksum: string; size: number }
+
 export type CredentialKey = { type: "key"; key: string; metadata?: { [x: string]: JsonValue } }
 
 export type ProjectVcs = string
@@ -1160,6 +1162,23 @@ export type MarketplaceVersionInfo = {
   downloadUrl?: string
   changelog?: string
   publishedAt?: number | "Infinity" | "-Infinity" | "NaN"
+}
+
+export type MarketplacePackage = {
+  hash: string
+  pluginID: MarketplaceID
+  version: MarketplaceVersion
+  publisher: MarketplacePublisher
+  keyID: string
+  size: number
+  channel: "stable" | "beta" | "dev"
+  status: "published" | "withdrawn" | "revoked"
+  permissions: Array<MarketplacePermission>
+  minCensorVersion: MarketplaceVersion
+  platforms: Array<MarketplacePlatform>
+  timePublished: number | "Infinity" | "-Infinity" | "NaN"
+  timeWithdrawn?: number | "Infinity" | "-Infinity" | "NaN"
+  notes?: string
 }
 
 export type MarketplaceInstalled = {
@@ -2799,6 +2818,13 @@ export type MarketplaceSummary = {
   featured?: boolean
   rating?: number | "Infinity" | "-Infinity" | "NaN"
   latest: MarketplaceVersionInfo
+}
+
+export type MarketplacePackageAvailability = {
+  package: MarketplacePackage
+  compatible: boolean
+  reasons: Array<string>
+  downloadURL: string
 }
 
 export type MarketplaceStatus = {
@@ -5330,6 +5356,59 @@ export type ExperimentalServerMarketplacePublisherRevokeInput = {
 }
 
 export type ExperimentalServerMarketplacePublisherRevokeOutput = void
+
+export type ExperimentalServerMarketplacePackagesInput = {
+  readonly pluginID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePackagesOutput = Array<MarketplacePackageAvailability>
+
+export type ExperimentalServerMarketplacePackageInput = {
+  readonly hash: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePackageOutput = MarketplacePackageAvailability
+
+export type ExperimentalServerMarketplacePackageDownloadInput = {
+  readonly hash: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePackageDownloadOutput = { data: MarketplacePackageDownload }["data"]
+
+export type ExperimentalServerMarketplacePackagePublishInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly package: string
+  readonly channel?: "stable" | "beta" | "dev" | undefined
+  readonly notes?: string | undefined
+}
+
+export type ExperimentalServerMarketplacePackagePublishOutput = MarketplacePackage
+
+export type ExperimentalServerMarketplacePackageInstallInput = {
+  readonly hash: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly consent: boolean
+  readonly confirmPublisher?: boolean | undefined
+}
+
+export type ExperimentalServerMarketplacePackageInstallOutput = { data: MarketplaceStatus }["data"]
+
+export type ExperimentalServerMarketplacePackageWithdrawInput = {
+  readonly hash: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePackageWithdrawOutput = void
+
+export type ExperimentalServerMarketplacePackageRevokeInput = {
+  readonly hash: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalServerMarketplacePackageRevokeOutput = void
 
 export type CredentialListOutput = { data: Array<CredentialEntry> }["data"]
 

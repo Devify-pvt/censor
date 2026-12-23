@@ -372,6 +372,41 @@ export const TrustKey = Schema.Struct({
   timeUpdated: Schema.Number,
 }).annotate({ identifier: "Marketplace.TrustKey" })
 
+/**
+ * One immutable published package version. `hash` is the SHA-256 of the archive bytes, and a
+ * plugin version can never be republished with different contents. Withdrawn and revoked rows
+ * stay for history; they are only reported, never downloadable.
+ */
+export interface Package extends Schema.Schema.Type<typeof Package> {}
+export const Package = Schema.Struct({
+  hash: Schema.String,
+  pluginID: ID,
+  version: Version,
+  publisher: Publisher,
+  keyID: Schema.String,
+  /** Archive size in bytes. */
+  size: Schema.Int,
+  channel: Schema.Literals(["stable", "beta", "dev"]),
+  status: Schema.Literals(["published", "withdrawn", "revoked"]),
+  permissions: Schema.Array(Permission),
+  minCensorVersion: Version,
+  platforms: Schema.Array(Platform),
+  timePublished: Schema.Number,
+  timeWithdrawn: Schema.Number.pipe(optional),
+  notes: Schema.String.pipe(optional),
+}).annotate({ identifier: "Marketplace.Package" })
+
+/** A package plus whether this Censor build and platform can run it. */
+export interface PackageAvailability extends Schema.Schema.Type<typeof PackageAvailability> {}
+export const PackageAvailability = Schema.Struct({
+  package: Package,
+  compatible: Schema.Boolean,
+  /** Why it is incompatible; empty when compatible. */
+  reasons: Schema.Array(Schema.String),
+  /** A short-lived URL to the archive through the authenticated API. */
+  downloadURL: Schema.String,
+}).annotate({ identifier: "Marketplace.PackageAvailability" })
+
 const InstalledEvent = ephemeral({
   type: "marketplace.installed",
   schema: { id: ID, version: Version },

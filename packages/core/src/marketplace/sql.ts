@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 import { Timestamps } from "../database/schema.sql.js"
 import type { Marketplace } from "@opencode/schema/marketplace"
 
@@ -107,4 +107,32 @@ export const AuditTable = sqliteTable(
     ...Timestamps,
   },
   (table) => [index("marketplace_audit_plugin_idx").on(table.plugin_id)],
+)
+
+// An immutable published package version. `hash` is the SHA-256 of the archive, so the same
+// bytes always have the same identity; (plugin_id, version) is unique so a version is never
+// silently replaced. Withdrawal and revocation only change `status`, keeping the row's history.
+export const PackageTable = sqliteTable(
+  "marketplace_package",
+  {
+    hash: text().primaryKey(),
+    plugin_id: text().notNull(),
+    version: text().notNull(),
+    publisher_id: text().notNull(),
+    publisher_name: text().notNull(),
+    key_id: text().notNull(),
+    public_key: text(),
+    signature: text().notNull(),
+    manifest: text({ mode: "json" }).$type<Marketplace.Manifest>().notNull(),
+    size: integer().notNull(),
+    channel: text().$type<"stable" | "beta" | "dev">().notNull().default("stable"),
+    status: text().$type<"published" | "withdrawn" | "revoked">().notNull().default("published"),
+    notes: text(),
+    time_withdrawn: integer(),
+    ...Timestamps,
+  },
+  (table) => [
+    uniqueIndex("marketplace_package_version_idx").on(table.plugin_id, table.version),
+    index("marketplace_package_plugin_idx").on(table.plugin_id),
+  ],
 )

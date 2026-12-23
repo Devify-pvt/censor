@@ -28,6 +28,7 @@ module.exports = plugin.defineWindow((ctx) => {
         tab: "installed", // "marketplace" | "installed"
         installed: { status: "idle", items: [], error: null },
         catalog: { status: "idle", items: [], categories: [], error: null },
+        packages: { status: "idle", items: [], error: null },
         query: "",
         category: null,
         details: null,
@@ -38,13 +39,15 @@ module.exports = plugin.defineWindow((ctx) => {
     const fire = () => changed.Fire();
     const message = (error) => String(error && error.message ? error.message : error);
 
-    async function request(method, path) {
+    async function request(method, path, body) {
         if (!Server.IsLive()) throw new Error(I18n.T("error.server"));
-        const res = await Server.RequestAsync(method, path, null, { timeout: 20 });
+        const res = await Server.RequestAsync(method, path, body === undefined ? null : body, { timeout: 20 });
         if (!res.ok) {
-            const body = res.json;
-            const detail = body && (body.message || body._tag);
-            throw new Error(detail || res.error || `HTTP ${res.status}`);
+            const detail = res.json && (res.json.message || res.json._tag);
+            throw Object.assign(new Error(detail || res.error || `HTTP ${res.status}`), {
+                body: res.json,
+                status: res.status,
+            });
         }
         return res.json;
     }
@@ -102,18 +105,91 @@ module.exports = plugin.defineWindow((ctx) => {
     function loadDetails(id) {
         state.detailsStatus = "loading";
         state.details = null;
+        state.packages = { status: "idle", items: [], error: null };
         fire();
         task.spawn(async () => {
             try {
                 const details = await request("GET", `/api/experimental/marketplace/plugins/${encodeURIComponent(id)}`);
                 state.details = details;
                 state.detailsStatus = details ? "ready" : "missing";
+                if (details) {
+                    state.packages = { status: "loading", items: [], error: null };
+                    fire();
+                    try {
+                        const items = await request(
+                            "GET",
+                            `/api/experimental/marketplace/plugins/${encodeURIComponent(id)}/packages`,
+                        );
+                        state.packages = { status: "ready", items: Array.isArray(items) ? items : [], error: null };
+                    } catch (error) {
+                        state.packages = { status: "failed", items: [], error: message(error) };
+                    }
+                }
             } catch (error) {
                 state.detailsStatus = "failed";
                 state.catalog.error = message(error);
             }
             fire();
         });
+    }
+
+    // Installs one published version. An unknown publisher key is a two-step decision: the
+    // server answers ConfirmationRequired with its fingerprint, and only an explicit second
+    // confirmation retries with confirmPublisher. Revoked keys never reach that retry.
+    async function installPackage(entry) {
+        const pkg = entry.package || {};
+        const publisher = pkg.publisher || {};
+        const accepted = await Dialog.ConfirmAsync({
+            title: I18n.T("confirm.install.title"),
+            body: I18n.T("confirm.install.body", {
+                publisher: publisher.name || publisher.id || "",
+                version: String(pkg.version || ""),
+                permissions:
+                    pkg.permissions && pkg.permissions.length > 0
+                        ? I18n.List(pkg.permissions.map(String))
+                        : I18n.T("permissions.none"),
+            }),
+            confirmLabel: I18n.T("action.install"),
+        });
+        if (!accepted) return;
+
+        const install = (confirmPublisher) =>
+            request("POST", `/api/experimental/marketplace/packages/${encodeURIComponent(pkg.hash)}/install`, {
+                consent: true,
+                ...(confirmPublisher ? { confirmPublisher: true } : {}),
+            });
+
+        state.action = { status: "running", id: pkg.hash, error: null };
+        fire();
+        try {
+            try {
+                await install(false);
+            } catch (error) {
+                const failure = error && error.body;
+                if (!failure || failure._tag !== "MarketplaceConfirmationRequiredError") throw error;
+                const trusted = await Dialog.ConfirmAsync({
+                    title: I18n.T("confirm.publisher.title"),
+                    body: I18n.T("confirm.publisher.body", {
+                        publisher: failure.publisher,
+                        keyID: failure.keyID,
+                        fingerprint: failure.fingerprint,
+                    }),
+                    confirmLabel: I18n.T("action.trust"),
+                    destructive: true,
+                });
+                if (!trusted) {
+                    state.action = { status: "idle", id: null, error: null };
+                    fire();
+                    return;
+                }
+                await install(true);
+            }
+            state.action = { status: "idle", id: null, error: null };
+            refreshInstalled();
+        } catch (error) {
+            state.action = { status: "failed", id: pkg.hash, error: message(error) };
+        }
+        fire();
     }
 
     async function act(id, action) {
@@ -160,6 +236,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function clearDetails() {
         state.details = null;
         state.detailsStatus = "idle";
+        state.packages = { status: "idle", items: [], error: null };
         fire();
     }
 
@@ -193,6 +270,7 @@ module.exports = plugin.defineWindow((ctx) => {
         refreshCatalog,
         loadDetails,
         clearDetails,
+        installPackage,
         act,
         setTab,
         setCategory,

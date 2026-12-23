@@ -46,6 +46,8 @@ import { Automation } from "@opencode/core/automation"
 import { MarketplaceRegistry } from "@opencode/core/marketplace/registry"
 import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
 import { MarketplaceRecovery } from "@opencode/core/marketplace/recovery"
+import { MarketplaceStore } from "@opencode/core/marketplace/store"
+import { MarketplacePublish } from "@opencode/core/marketplace/publish"
 import { MarketplaceTrust } from "@opencode/core/marketplace/trust"
 import { PluginUpdate } from "@opencode/core/plugin/update"
 import { SdkPlugins } from "@opencode/core/plugin/sdk"
@@ -97,6 +99,9 @@ const applicationServiceNodes = [
   MarketplaceRecovery.node,
   // The trust and trust-management API reads and writes this store directly.
   MarketplaceTrust.node,
+  // Immutable package storage and the publishing workflow behind the package API.
+  MarketplaceStore.node,
+  MarketplacePublish.node,
   // Before the jobs and sessions, so they are released after them: a shutdown's interrupted shell calls and jobs
   // still reach the daemon to stop their commands, and a command being created never falls back to spawning.
   PersistentPty.node,
