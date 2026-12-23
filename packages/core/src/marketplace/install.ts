@@ -48,6 +48,13 @@ export interface Request {
 export interface Interface {
   readonly install: (request: Request) => Effect.Effect<Marketplace.Installed, Error>
   readonly uninstall: (id: Marketplace.ID) => Effect.Effect<void, Failed>
+  /**
+   * Reconciles package files with installed records after a crash: restores the recorded
+   * version from a backup when it is missing, drops staged or superseded versions, and removes
+   * plugin directories with no record. Skips plugins mid-uninstall, which the caller finishes.
+   * Returns the ids whose files could not be reconciled.
+   */
+  readonly recover: () => Effect.Effect<ReadonlyArray<Marketplace.ID>>
   /** Where an installed version's files live. */
   readonly directory: (id: Marketplace.ID, version: Marketplace.Version) => string
 }
@@ -109,13 +116,17 @@ const build = (root: Effect.Effect<string, never, Global.Service>) =>
         const staging = `${target}.staging-${crypto.randomUUID()}`
         const backup = `${target}.previous-${crypto.randomUUID()}`
         const previousManifest = previous ? yield* installed.manifest(id) : undefined
+        const previousKeyID = previous ? yield* installed.signingKey(id) : undefined
 
         // Undo, in reverse order of the steps below: the new files, the moved-aside copy, the record.
         const rollback = Effect.gen(function* () {
           yield* remove(id, staging).pipe(Effect.ignore)
           yield* remove(id, target, "commit").pipe(Effect.ignore)
           yield* io(id, "commit", "restore previous files", () => fs.rename(backup, target)).pipe(Effect.ignore)
-          if (previousManifest) yield* installed.record(previousManifest).pipe(Effect.ignore)
+          if (previousManifest)
+            yield* installed
+              .record(previousManifest, previousKeyID ? { keyID: previousKeyID } : {})
+              .pipe(Effect.ignore)
           else yield* installed.remove(id).pipe(Effect.ignore)
         })
 
@@ -129,7 +140,10 @@ const build = (root: Effect.Effect<string, never, Global.Service>) =>
           )
           if (exists) yield* io(id, "commit", "move the current version aside", () => fs.rename(target, backup))
           yield* io(id, "commit", "commit the new version", () => fs.rename(staging, target))
-          const record = yield* installed.record(pkg.manifest)
+          const record = yield* installed.record(
+            pkg.manifest,
+            request.source.signature ? { keyID: request.source.signature.keyID } : {},
+          )
           if (request.initialize)
             yield* request.initialize(pkg.manifest).pipe(
               Effect.mapError((error) => new Failed({ id, phase: "initialize", message: error.message })),
@@ -139,11 +153,55 @@ const build = (root: Effect.Effect<string, never, Global.Service>) =>
           return record
         })
 
-        return yield* body.pipe(Effect.catch((error) => rollback.pipe(Effect.andThen(Effect.fail(error)))))
+        return yield* body.pipe(Effect.catchCause((cause) => rollback.pipe(Effect.andThen(Effect.failCause(cause)))))
       })
 
       return Service.of({
         install,
+        recover: Effect.fn("MarketplaceInstall.recover")(function* () {
+          const records = yield* installed.list()
+          const known = new Set(records.map((record) => String(record.id)))
+          const roots = yield* io("$", "validate", "list plugins", () => fs.readdir(base)).pipe(Effect.orElseSucceed(() => [] as string[]))
+          // A plugin directory with no record is a crashed install or a finished removal.
+          for (const root of roots) {
+            if (!known.has(root)) yield* remove(root, path.join(base, root)).pipe(Effect.ignore)
+          }
+          const broken: Marketplace.ID[] = []
+          for (const record of records) {
+            // The lifecycle finishes an uninstall; its files are removed there.
+            if (record.state === "uninstalling") continue
+            const root = path.join(base, record.id)
+            const current = String(record.version)
+            const entries = yield* io(record.id, "validate", "list versions", () => fs.readdir(root)).pipe(
+              Effect.orElseSucceed(() => [] as string[]),
+            )
+            for (const entry of entries) {
+              if (entry.includes(".staging-")) yield* remove(record.id, path.join(root, entry)).pipe(Effect.ignore)
+            }
+            if (!entries.includes(current)) {
+              // The recorded version is gone: restore the newest backup taken from it, if any.
+              const backup = entries
+                .filter((entry) => entry.startsWith(`${current}.previous-`))
+                .sort()
+                .at(-1)
+              if (!backup) {
+                broken.push(record.id)
+                continue
+              }
+              yield* io(record.id, "commit", "restore the recorded version", () =>
+                fs.rename(path.join(root, backup), path.join(root, current)),
+              ).pipe(Effect.ignore)
+            }
+            const after = yield* io(record.id, "validate", "list versions", () => fs.readdir(root)).pipe(
+              Effect.orElseSucceed(() => [] as string[]),
+            )
+            for (const entry of after) {
+              if (entry === current) continue
+              yield* remove(record.id, path.join(root, entry)).pipe(Effect.ignore)
+            }
+          }
+          return broken
+        }),
         uninstall: Effect.fn("MarketplaceInstall.uninstall")(function* (id) {
           const record = yield* installed.get(id)
           if (!record) return

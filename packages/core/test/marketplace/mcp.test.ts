@@ -7,7 +7,7 @@ import { MarketplaceMcp } from "@opencode/core/marketplace/capabilities/mcp"
 import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
 import { Marketplace } from "@opencode/schema/marketplace"
 import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Effect, Layer } from "effect"
+import { Effect, Exit, Layer } from "effect"
 import { testEffect } from "../lib/effect"
 
 // An in-memory MCP registry standing in for the real service at its boundary: the real
@@ -15,18 +15,21 @@ import { testEffect } from "../lib/effect"
 // marketplace registers, when it refuses, and that two plugins never share anything.
 const registry = () => {
   const servers = new Map<string, { name: string; config: unknown }>()
+  const refuse = new Set<string>()
   const layer = Layer.mock(Mcp.Service, {
     servers: () => Effect.succeed([...servers.values()].map((server) => ({ ...server, status: { status: "pending" } })) as never),
     add: (name: string, config: Parameters<Mcp.Interface["add"]>[1]) =>
-      Effect.sync(() => {
-        servers.set(String(name), { name: String(name), config })
-      }),
+      refuse.has(String(name))
+        ? Effect.die(new Error(`refused ${name}`))
+        : Effect.sync(() => {
+            servers.set(String(name), { name: String(name), config })
+          }),
     remove: (name: string) =>
       Effect.sync(() => {
         servers.delete(String(name))
       }),
   })
-  return { servers, layer }
+  return { servers, refuse, layer }
 }
 
 const mcp = registry()
@@ -148,12 +151,42 @@ describe("MarketplaceMcp", () => {
       expect(header("plugin_devify_mcp_test")).toBe("secret-a")
       expect(header("plugin_devify_other")).toBe("secret-b")
 
-      // Removing one plugin's credentials leaves the other's alone.
+      // Removing one plugin's servers keeps both plugins' credentials: disable never signs out.
       yield* capability.deactivate(id)
       expect(mcp.servers.has("plugin_devify_other_remote")).toBe(true)
       const credentials = yield* Credential.Service
       expect(yield* credentials.list(MarketplaceMcp.integrationID("devify.other", "key"))).toHaveLength(1)
+      expect(yield* credentials.list(MarketplaceMcp.integrationID("devify.mcp-test", "key"))).toHaveLength(1)
+
+      // Only the explicit purge removes this plugin's credentials, leaving the other plugin alone.
+      yield* capability.purge(id)
       expect(yield* credentials.list(MarketplaceMcp.integrationID("devify.mcp-test", "key"))).toHaveLength(0)
+      expect(yield* credentials.list(MarketplaceMcp.integrationID("devify.other", "key"))).toHaveLength(1)
+    }),
+  )
+
+  it.effect("registers nothing when a server fails partway through activation", () =>
+    Effect.gen(function* () {
+      const capability = yield* MarketplaceMcp.Service
+      const installed = yield* MarketplaceInstalled.Service
+      const partial = "devify.partial" as Marketplace.ID
+      yield* installed.record(
+        manifest({
+          id: partial,
+          capabilities: {
+            mcp: [
+              { id: "first", name: "First", transport: { type: "stdio", command: ["first-mcp"] } },
+              { id: "second", name: "Second", transport: { type: "stdio", command: ["second-mcp"] } },
+            ],
+          },
+        }),
+      )
+      mcp.refuse.add(MarketplaceMcp.serverName(partial, "second"))
+      const exit = yield* capability.activate(partial).pipe(Effect.exit)
+      expect(Exit.isFailure(exit)).toBe(true)
+      // The first server was added, then removed again with the failed activation.
+      expect(mcp.servers.has(MarketplaceMcp.serverName(partial, "first"))).toBe(false)
+      mcp.refuse.clear()
     }),
   )
 })

@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "b33c50b1-7948-438a-b974-af0b1064da16",
-  "prevIds": ["8fcde6bc-41db-411c-b215-72c2f82292dd"],
+  "id": "1431170c-459f-4b8e-85ba-92eefbee5241",
+  "prevIds": ["b33c50b1-7948-438a-b974-af0b1064da16"],
   "ddl": [
     {
       "name": "account_state",
@@ -1611,6 +1611,56 @@
       "default": null,
       "generated": null,
       "name": "manifest",
+      "entityType": "columns",
+      "table": "marketplace_installed"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "active",
+      "entityType": "columns",
+      "table": "marketplace_installed"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "key_id",
+      "entityType": "columns",
+      "table": "marketplace_installed"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "operation",
+      "entityType": "columns",
+      "table": "marketplace_installed"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "operation_from",
+      "entityType": "columns",
+      "table": "marketplace_installed"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "operation_target",
       "entityType": "columns",
       "table": "marketplace_installed"
     },

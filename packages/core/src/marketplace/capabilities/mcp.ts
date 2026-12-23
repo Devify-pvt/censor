@@ -2,7 +2,8 @@ import { Integration } from "@opencode/schema/integration"
 import { Marketplace } from "@opencode/schema/marketplace"
 import { ServerConfig } from "@opencode/schema/mcp"
 import type { Schema as SchemaTypes } from "effect"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Exit, Layer, Schema } from "effect"
+import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Credential } from "../../credential.js"
 import { Mcp } from "../../mcp/index.js"
 import { MarketplaceInstalled } from "../installed.js"
@@ -34,11 +35,20 @@ export namespace MarketplaceMcp {
     /**
      * Registers the plugin's MCP servers. Refused with `Inactive` when the plugin is not installed
      * and enabled, when the user has not granted `mcp.connect`, or when a declared API key is missing.
-     * Registering twice is a no-op.
+     * Registering twice is a no-op. A failure registers nothing: every server added by this call is
+     * removed again before the error is returned.
      */
     readonly activate: (id: Marketplace.ID) => Effect.Effect<ReadonlyArray<string>, Inactive | Unsupported>
-    /** Removes the plugin's servers and its credentials. Uninstalling a plugin runs this first. */
+    /**
+     * Removes the plugin's servers from the MCP service, keeping its stored credentials. This is
+     * what an ordinary disable does: disabling never signs the user out.
+     */
     readonly deactivate: (id: Marketplace.ID) => Effect.Effect<void>
+    /**
+     * Removes the plugin's servers and its stored credentials. Only an explicit uninstall (or an
+     * explicit sign-out) runs this; the caller chooses the credential cleanup policy.
+     */
+    readonly purge: (id: Marketplace.ID) => Effect.Effect<void>
     /** Stores the credential an authentication requirement declared. */
     readonly authenticate: (id: Marketplace.ID, auth: string, value: Credential.Value) => Effect.Effect<void, Inactive>
     /** The MCP server names this plugin declares. */
@@ -65,6 +75,10 @@ export namespace MarketplaceMcp {
       const mcp = yield* Mcp.Service
       const credentials = yield* Credential.Service
       const installed = yield* MarketplaceInstalled.Service
+      // Names this process registered, per plugin. MCP registrations are runtime-only, so this
+      // map has the same lifetime as they do; it is what lets a rollback remove exactly the
+      // servers an earlier activation added, without guessing from name prefixes.
+      const owned = new Map<Marketplace.ID, Set<string>>()
 
       const context = (id: Marketplace.ID) =>
         Effect.gen(function* () {
@@ -92,7 +106,8 @@ export namespace MarketplaceMcp {
 
       const activate: Interface["activate"] = Effect.fn("MarketplaceMcp.activate")(function* (id) {
         const { manifest, permissions } = yield* context(id)
-        if (!permissions.includes("mcp.connect"))
+        // A plugin with no MCP servers has nothing to register and needs no MCP permission.
+        if ((manifest.capabilities.mcp ?? []).length > 0 && !permissions.includes("mcp.connect"))
           return yield* new Inactive({ id, message: "The mcp.connect permission is not granted." })
         const registered = (yield* mcp.servers()).map((server) => String(server.name))
         // Resolve every server first: an activation that is refused must register nothing.
@@ -137,15 +152,40 @@ export namespace MarketplaceMcp {
           pending.push({ name, config })
           names.push(name)
         }
-        for (const entry of pending) yield* mcp.add(entry.name, entry.config)
+        // Register one by one, but leave nothing behind if a later add fails or the fiber is
+        // interrupted: activation is all-or-nothing for this plugin's servers.
+        const registeredNow: Mcp.ServerName[] = []
+        yield* Effect.gen(function* () {
+          for (const entry of pending) {
+            yield* mcp.add(entry.name, entry.config)
+            registeredNow.push(entry.name)
+          }
+        }).pipe(
+          Effect.onExit((exit) =>
+            Exit.isFailure(exit)
+              ? Effect.forEach(registeredNow, (name) => mcp.remove(name).pipe(Effect.ignore), { discard: true })
+              : Effect.void,
+          ),
+        )
+        const mine = owned.get(id) ?? new Set<string>()
+        for (const name of names) mine.add(name)
+        owned.set(id, mine)
         return names
       })
 
       const deactivate: Interface["deactivate"] = Effect.fn("MarketplaceMcp.deactivate")(function* (id) {
-        const manifest = yield* installed.manifest(id)
-        for (const name of yield* servers(id)) {
+        // Both what the current manifest declares and what this process registered for the
+        // plugin (which may be from a version that has since been rolled back).
+        const names = new Set<string>([...(yield* servers(id)), ...(owned.get(id) ?? [])])
+        for (const name of names) {
           yield* mcp.remove(name).pipe(Effect.ignore)
         }
+        owned.delete(id)
+      })
+
+      const purge: Interface["purge"] = Effect.fn("MarketplaceMcp.purge")(function* (id) {
+        yield* deactivate(id)
+        const manifest = yield* installed.manifest(id)
         for (const auth of manifest?.authentication ?? []) {
           for (const entry of yield* credentials.list(integrationID(id, auth.id))) {
             yield* credentials.remove(entry.id)
@@ -160,8 +200,13 @@ export namespace MarketplaceMcp {
         yield* credentials.create({ integrationID: integrationID(id, auth), value, label: auth })
       })
 
-      return Service.of({ activate, deactivate, authenticate, servers })
+      return Service.of({ activate, deactivate, purge, authenticate, servers })
     }),
   )
 
+  export const node = makeLocationNode({
+    service: Service,
+    layer,
+    deps: [Mcp.node, Credential.node, MarketplaceInstalled.node],
+  })
 }

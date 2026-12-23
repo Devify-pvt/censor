@@ -230,6 +230,11 @@ const schema: Omit<DatabaseMigration.Imperative, "id"> = {
           \`error\` text,
           \`permissions\` text NOT NULL,
           \`manifest\` text NOT NULL,
+          \`active\` integer DEFAULT false NOT NULL,
+          \`key_id\` text,
+          \`operation\` text,
+          \`operation_from\` text,
+          \`operation_target\` text,
           \`time_created\` integer NOT NULL,
           \`time_updated\` integer NOT NULL
         );

@@ -41,7 +41,10 @@ export const VersionTable = sqliteTable(
 )
 
 // One row per installed plugin. `state` is the lifecycle state; `manifest` keeps the exact
-// manifest the user consented to so an update can compare permissions against it.
+// manifest the user consented to so an update can compare permissions against it. `active` is
+// separate from `state`: enabled means the user wants the plugin on, active means its runtime
+// capabilities actually initialized. `operation` journals an in-flight update so a restart can
+// reconcile files and records instead of guessing.
 export const InstalledTable = sqliteTable("marketplace_installed", {
   id: text().primaryKey(),
   version: text().notNull(),
@@ -52,6 +55,13 @@ export const InstalledTable = sqliteTable("marketplace_installed", {
   error: text(),
   permissions: text({ mode: "json" }).$type<ReadonlyArray<Marketplace.Permission>>().notNull(),
   manifest: text({ mode: "json" }).$type<Marketplace.Manifest>().notNull(),
+  active: integer({ mode: "boolean" }).notNull().default(false),
+  /** The publisher key that signed the installed package, when it was signed. */
+  key_id: text(),
+  /** "updating" while an update is in flight; null when idle. */
+  operation: text(),
+  operation_from: text(),
+  operation_target: text(),
   ...Timestamps,
 })
 

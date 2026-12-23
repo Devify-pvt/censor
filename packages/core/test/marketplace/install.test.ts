@@ -304,4 +304,40 @@ describe("MarketplaceInstall", () => {
       }),
     ),
   )
+
+  test("reconciles files with records after a crash", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const installed = yield* MarketplaceInstalled.Service
+        const record = yield* installer.install({ source: source(), consent })
+        const plugins = path.join(root, "marketplace", "plugins")
+        const pluginRoot = path.join(plugins, "devify.test")
+        // A crashed update: staged and renamed files for a version the record never adopted.
+        yield* Effect.promise(() => fs.mkdir(path.join(pluginRoot, "2.0.0.staging-crash"), { recursive: true }))
+        yield* Effect.promise(() => fs.mkdir(path.join(pluginRoot, "2.0.0"), { recursive: true }))
+        // A crashed same-version reinstall: the recorded version was moved aside.
+        yield* Effect.promise(() => fs.rename(path.join(pluginRoot, "1.0.0"), path.join(pluginRoot, "1.0.0.previous-crash")))
+        // A plugin directory whose record is gone.
+        yield* Effect.promise(() => fs.mkdir(path.join(plugins, "devify.orphan", "1.0.0"), { recursive: true }))
+
+        expect(yield* installer.recover()).toEqual([])
+        expect(yield* Effect.promise(() => fs.readdir(pluginRoot))).toEqual(["1.0.0"])
+        expect(yield* Effect.promise(() => fs.readFile(path.join(pluginRoot, "1.0.0", "logo.png"), "utf8"))).toBe("logo")
+        expect(yield* Effect.promise(() => fs.readdir(plugins))).toEqual(["devify.test"])
+        expect(String((yield* installed.get(record.id))?.version)).toBe("1.0.0")
+      }),
+    ),
+  )
+
+  test("reports a record whose files cannot be reconciled", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const record = yield* installer.install({ source: source(), consent })
+        yield* Effect.promise(() => fs.rm(path.join(root, "marketplace", "plugins", "devify.test"), { recursive: true }))
+        expect(yield* installer.recover()).toEqual([record.id])
+      }),
+    ),
+  )
 })

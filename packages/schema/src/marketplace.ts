@@ -293,6 +293,8 @@ export const Installed = Schema.Struct({
   publisher: Publisher,
   state: State,
   error: Schema.String.pipe(optional),
+  /** Runtime capabilities are initialized. Enabled and active are deliberately different. */
+  active: Schema.Boolean.pipe(optional),
   permissions: Schema.Array(Permission),
   timeInstalled: Schema.Number,
   timeUpdated: Schema.Number,

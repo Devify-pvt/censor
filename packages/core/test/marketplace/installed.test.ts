@@ -56,20 +56,47 @@ describe("MarketplaceInstalled", () => {
     }),
   )
 
-  it.effect("recovers an interrupted uninstall after a restart", () =>
+  it.effect("reports an interrupted uninstall and cleared activation after a restart", () =>
     Effect.gen(function* () {
       const installed = yield* MarketplaceInstalled.Service
       const id = "devify.gamma" as Marketplace.ID
       yield* installed.record(manifest("devify.gamma"))
+      yield* installed.setActive(id, true)
       yield* installed.apply(id, { type: "uninstall" })
 
-      // A restart runs recover() before anything else.
-      yield* installed.recover()
-      const recovered = yield* installed.get(id)
-      expect(recovered?.state).toBe("failed")
-      expect(recovered?.error).toContain("interrupted")
-      expect((yield* installed.audit(id)).map((entry) => entry.action)).toEqual(["install", "uninstall", "restart"])
-      expect((yield* installed.apply(id, { type: "enable" }))?.state).toBe("enabled")
+      // A restart runs recover() before anything else: runtime state is gone, and the
+      // interrupted uninstall is reported for the lifecycle to finish.
+      const recovery = yield* installed.recover()
+      expect(recovery.uninstalling.map((plugin) => plugin.id)).toEqual([id])
+      expect(recovery.active).toEqual([])
+      expect((yield* installed.get(id))?.state).toBe("uninstalling")
+      expect((yield* installed.get(id))?.active).toBe(false)
+    }),
+  )
+
+  it.effect("journals an update, keeps the signing key, and exposes activation separately from state", () =>
+    Effect.gen(function* () {
+      const installed = yield* MarketplaceInstalled.Service
+      const id = "devify.epsilon" as Marketplace.ID
+      const record = yield* installed.record(manifest("devify.epsilon"), { keyID: "k1" })
+      expect(record.state).toBe("enabled")
+      expect(record.active).toBe(false)
+      expect(yield* installed.signingKey(id)).toBe("k1")
+
+      yield* installed.beginUpdate(id, { from: "1.0.0" as Marketplace.Version, target: "2.0.0" as Marketplace.Version })
+      const recovery = yield* installed.recover()
+      expect(recovery.updating).toEqual([
+        { id, from: "1.0.0" as Marketplace.Version, target: "2.0.0" as Marketplace.Version },
+      ])
+      yield* installed.endUpdate(id)
+      expect((yield* installed.recover()).updating).toEqual([])
+
+      expect((yield* installed.setActive(id, true))?.active).toBe(true)
+      expect((yield* installed.audit(id)).map((entry) => entry.action)).toEqual([
+        "install",
+        "update.start",
+        "activate",
+      ])
     }),
   )
 
