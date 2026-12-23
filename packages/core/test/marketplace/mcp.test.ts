@@ -110,6 +110,27 @@ describe("MarketplaceMcp", () => {
     }),
   )
 
+  it.effect("rejects legacy SSE with a typed error instead of mapping it to HTTP", () =>
+    Effect.gen(function* () {
+      const capability = yield* MarketplaceMcp.Service
+      const installed = yield* MarketplaceInstalled.Service
+      yield* installed.record(
+        manifest({
+          capabilities: {
+            mcp: [
+              { id: "notes", name: "Notes", transport: { type: "stdio", command: ["notes-mcp"] } },
+              { id: "legacy", name: "Legacy", transport: { type: "sse", url: "https://legacy.example.com/sse" } },
+            ],
+          },
+        }),
+      )
+      const error = yield* capability.activate(id).pipe(Effect.flip)
+      expect(error._tag).toBe("MarketplaceMcpUnsupportedTransport")
+      // All or nothing: the stdio server declared before the refused one is not registered either.
+      expect([...mcp.servers.keys()].filter((name) => name.startsWith("plugin_devify_mcp_test_"))).toEqual([])
+    }),
+  )
+
   it.effect("keeps each plugin's credentials and servers isolated", () =>
     Effect.gen(function* () {
       const capability = yield* MarketplaceMcp.Service

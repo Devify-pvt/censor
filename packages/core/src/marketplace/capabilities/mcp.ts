@@ -19,13 +19,24 @@ export namespace MarketplaceMcp {
     message: Schema.String,
   }) {}
 
+  /**
+   * A declared transport Censor cannot speak. The MCP service supports stdio, Streamable HTTP and
+   * attached WebSockets; legacy SSE is not implemented, and is never silently dialed as HTTP.
+   */
+  export class Unsupported extends Schema.TaggedError<Unsupported>()("MarketplaceMcpUnsupportedTransport", {
+    id: Schema.String,
+    server: Schema.String,
+    transport: Schema.String,
+    message: Schema.String,
+  }) {}
+
   export interface Interface {
     /**
      * Registers the plugin's MCP servers. Refused with `Inactive` when the plugin is not installed
      * and enabled, when the user has not granted `mcp.connect`, or when a declared API key is missing.
      * Registering twice is a no-op.
      */
-    readonly activate: (id: Marketplace.ID) => Effect.Effect<ReadonlyArray<string>, Inactive>
+    readonly activate: (id: Marketplace.ID) => Effect.Effect<ReadonlyArray<string>, Inactive | Unsupported>
     /** Removes the plugin's servers and its credentials. Uninstalling a plugin runs this first. */
     readonly deactivate: (id: Marketplace.ID) => Effect.Effect<void>
     /** Stores the credential an authentication requirement declared. */
@@ -89,6 +100,14 @@ export namespace MarketplaceMcp {
         const names: string[] = []
         for (const server of manifest.capabilities.mcp ?? []) {
           const name = serverName(id, server.id)
+          // Never map one transport onto another: an SSE declaration is refused with a typed error.
+          if (server.transport.type === "sse")
+            return yield* new Unsupported({
+              id,
+              server: server.id,
+              transport: "sse",
+              message: "Legacy SSE MCP transport is not supported; the server must offer Streamable HTTP at its URL.",
+            })
           if (registered.includes(name)) {
             names.push(name)
             continue
