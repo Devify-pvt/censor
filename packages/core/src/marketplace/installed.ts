@@ -48,6 +48,8 @@ export interface AuditEntry {
 export interface Interface {
   readonly list: () => Effect.Effect<ReadonlyArray<Marketplace.Installed>>
   readonly get: (id: Marketplace.ID) => Effect.Effect<Marketplace.Installed | undefined>
+  /** The exact manifest the user consented to, for permission comparisons and rollback. */
+  readonly manifest: (id: Marketplace.ID) => Effect.Effect<Marketplace.Manifest | undefined>
   /** Records a validated manifest as installed and grants the permissions it declares. */
   readonly record: (manifest: Marketplace.Manifest) => Effect.Effect<Marketplace.Installed>
   /** Applies one lifecycle event, persists the result, audits it, and publishes it. */
@@ -132,6 +134,15 @@ const layer = Layer.effect(
         return rows.map(toInstalled)
       }),
       get,
+      manifest: Effect.fn("MarketplaceInstalled.manifest")(function* (id) {
+        const row = yield* db
+          .select({ manifest: InstalledTable.manifest })
+          .from(InstalledTable)
+          .where(eq(InstalledTable.id, id))
+          .get()
+          .pipe(Effect.orDie)
+        return row?.manifest
+      }),
       record: Effect.fn("MarketplaceInstalled.record")(function* (manifest) {
         yield* db
           .transaction((tx) =>

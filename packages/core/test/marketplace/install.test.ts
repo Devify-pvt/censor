@@ -1,0 +1,219 @@
+import { describe, expect, test } from "bun:test"
+import fs from "node:fs/promises"
+import path from "node:path"
+import { createHash } from "node:crypto"
+import { Bus } from "@opencode/core/bus"
+import { Database } from "@opencode/core/database/database"
+import { MarketplaceInstall } from "@opencode/core/marketplace/install"
+import { MarketplaceInstalled } from "@opencode/core/marketplace/installed"
+import { MarketplacePackage } from "@opencode/core/marketplace/package"
+import { Marketplace } from "@opencode/schema/marketplace"
+import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Effect, Layer } from "effect"
+import { tmpdirScoped } from "../fixture/tmpdir"
+
+const encoder = new TextEncoder()
+const bytes = (text: string) => encoder.encode(text)
+const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex")
+
+const manifest = (overrides: Record<string, unknown> = {}): Marketplace.Manifest =>
+  ({
+    manifestVersion: 1,
+    id: "devify.test",
+    name: "Test",
+    description: "A test plugin.",
+    version: "1.0.0",
+    author: "Devify",
+    publisher: { id: "devify", name: "Devify" },
+    logo: "logo.png",
+    category: "development",
+    minCensorVersion: "2.6.5",
+    platforms: ["windows"],
+    capabilities: {},
+    permissions: ["mcp.connect"],
+    ...overrides,
+  }) as unknown as Marketplace.Manifest
+
+const files = () => new Map([["logo.png", bytes("logo")]])
+
+const source = (overrides: Record<string, unknown> = {}, checksums?: boolean): MarketplacePackage.Source => {
+  const contents = files()
+  return {
+    manifest: manifest(overrides),
+    files: contents,
+    ...(checksums
+      ? { checksums: new Map([...contents].map(([name, data]) => [name, sha256(data)] as const)) }
+      : {}),
+  }
+}
+
+const consent = () => Effect.succeed(true)
+
+// A fresh temp root and service graph per test: the installer writes only below it.
+const run = <A, E>(body: (root: string) => Effect.Effect<A, E, MarketplaceInstall.Service | MarketplaceInstalled.Service>) =>
+  Effect.gen(function* () {
+    const tmp = yield* tmpdirScoped()
+    const dependencies = LayerNode.compile(LayerNode.group([MarketplaceInstalled.node, Bus.node, Database.node]))
+    const layer = MarketplaceInstall.make(tmp.path).pipe(Layer.provideMerge(dependencies))
+    // The layer provides every dependency; Effect v4 keeps the requirement union invariant, so pin it.
+    return yield* body(tmp.path).pipe(Effect.provide(layer)) as Effect.Effect<A, E, never>
+  }).pipe(Effect.scoped, Effect.runPromise)
+
+describe("MarketplacePackage.validate", () => {
+  test("accepts a well-formed package and rejects unsafe or incomplete ones", () =>
+    run((root) => Effect.gen(function* () {
+      const installer = yield* MarketplaceInstall.Service
+      const valid = yield* MarketplacePackage.validate(source({}, true))
+      expect(valid.manifest.id).toBe("devify.test" as Marketplace.ID)
+
+      const traversal = yield* MarketplacePackage.validate({
+        manifest: manifest(),
+        files: new Map([["../escape.txt", bytes("x")]]),
+      }).pipe(Effect.flip)
+      expect(traversal).toBeInstanceOf(MarketplacePackage.Invalid)
+      expect((traversal as MarketplacePackage.Invalid).code).toBe("path")
+
+      const mismatch = yield* MarketplacePackage.validate({
+        manifest: manifest(),
+        files: files(),
+        checksums: new Map([["logo.png", "0".repeat(64)]]),
+      }).pipe(Effect.flip)
+      expect((mismatch as MarketplacePackage.Invalid).code).toBe("checksum")
+
+      const missing = yield* MarketplacePackage.validate({ manifest: manifest(), files: new Map() }).pipe(Effect.flip)
+      expect((missing as MarketplacePackage.Invalid).code).toBe("missing")
+
+      const badManifest = yield* MarketplacePackage.validate({ manifest: { ...manifest(), id: "Bad" }, files: files() }).pipe(
+        Effect.flip,
+      )
+      expect((badManifest as MarketplacePackage.Invalid).code).toBe("manifest")
+      expect(yield* Effect.promise(() => fs.readdir(root))).toEqual([])
+      void installer
+    })),
+  )
+})
+
+describe("MarketplaceInstall", () => {
+  test("installs a package, writes its files and records it", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const installed = yield* MarketplaceInstalled.Service
+        const record = yield* installer.install({ source: source({}, true), consent })
+
+        expect(record.state).toBe("enabled")
+        const dir = installer.directory(record.id, record.version)
+        expect(dir.startsWith(root)).toBe(true)
+        expect(yield* Effect.promise(() => fs.readFile(path.join(dir, "logo.png"), "utf8"))).toBe("logo")
+        expect(yield* installed.permissions(record.id)).toEqual(["mcp.connect"] as Marketplace.Permission[])
+      }),
+    ),
+  )
+
+  test("changes nothing when the user declines", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const installed = yield* MarketplaceInstalled.Service
+        const error = yield* installer
+          .install({ source: source(), consent: () => Effect.succeed(false) })
+          .pipe(Effect.flip)
+        expect(error).toBeInstanceOf(MarketplaceInstall.Failed)
+        expect((error as MarketplaceInstall.Failed).phase).toBe("consent")
+        expect(yield* installed.list()).toEqual([])
+        // A declined install writes nothing at all, not even the plugin directory.
+        const created = yield* Effect.promise(() =>
+          fs.readdir(path.join(root, "marketplace", "plugins")).catch(() => [] as string[]),
+        )
+        expect(created).toEqual([])
+      }),
+    ),
+  )
+
+  test("rolls back the files and the record when initialization fails", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const installed = yield* MarketplaceInstalled.Service
+        const error = yield* installer
+          .install({
+            source: source(),
+            consent,
+            initialize: () => Effect.fail(new MarketplaceInstall.Failed({ id: "devify.test", phase: "initialize", message: "capability failed" })),
+          })
+          .pipe(Effect.flip)
+        expect((error as MarketplaceInstall.Failed).phase).toBe("initialize")
+        expect(yield* installed.list()).toEqual([])
+        expect(yield* Effect.promise(() => fs.readdir(path.join(root, "marketplace", "plugins", "devify.test")))).toEqual([])
+      }),
+    ),
+  )
+
+  test("updates to a new version and removes the old files", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        yield* installer.install({ source: source(), consent })
+        const updated = yield* installer.install({ source: source({ version: "2.0.0" }), consent })
+
+        expect(String(updated.version)).toBe("2.0.0")
+        const versions = yield* Effect.promise(() => fs.readdir(path.join(root, "marketplace", "plugins", "devify.test")))
+        expect(versions).toEqual(["2.0.0"])
+      }),
+    ),
+  )
+
+  test("restores the previous version when an update fails", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const installed = yield* MarketplaceInstalled.Service
+        yield* installer.install({ source: source(), consent })
+        yield* installer
+          .install({
+            source: source({ version: "2.0.0" }),
+            consent,
+            initialize: () => Effect.fail(new MarketplaceInstall.Failed({ id: "devify.test", phase: "initialize", message: "nope" })),
+          })
+          .pipe(Effect.flip)
+
+        expect(String((yield* installed.get("devify.test" as Marketplace.ID))?.version)).toBe("1.0.0")
+        const versions = yield* Effect.promise(() => fs.readdir(path.join(root, "marketplace", "plugins", "devify.test")))
+        expect(versions).toEqual(["1.0.0"])
+      }),
+    ),
+  )
+
+  test("keeps the current files when reinstalling the same version fails", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        yield* installer.install({ source: source(), consent })
+        yield* installer
+          .install({
+            source: source({ description: "changed" }),
+            consent,
+            initialize: () => Effect.fail(new MarketplaceInstall.Failed({ id: "devify.test", phase: "initialize", message: "nope" })),
+          })
+          .pipe(Effect.flip)
+
+        const dir = installer.directory("devify.test" as Marketplace.ID, "1.0.0" as Marketplace.Version)
+        expect(yield* Effect.promise(() => fs.readFile(path.join(dir, "logo.png"), "utf8"))).toBe("logo")
+      }),
+    ),
+  )
+
+  test("uninstalls the files and the record", () =>
+    run((root) =>
+      Effect.gen(function* () {
+        const installer = yield* MarketplaceInstall.Service
+        const installed = yield* MarketplaceInstalled.Service
+        const record = yield* installer.install({ source: source(), consent })
+        yield* installer.uninstall(record.id)
+
+        expect(yield* installed.get(record.id)).toBeUndefined()
+        expect(yield* Effect.promise(() => fs.readdir(path.join(root, "marketplace", "plugins", "devify.test")))).toEqual([])
+      }),
+    ),
+  )
+})
