@@ -1,0 +1,222 @@
+export * as Marketplace from "./marketplace.js"
+
+import { Schema } from "effect"
+import { optional } from "./schema.js"
+
+/** A marketplace plugin identifier, reverse-DNS style, e.g. `devify.google-workspace`. */
+export const ID = Schema.String.pipe(Schema.brand("Marketplace.ID"), Schema.annotate({ identifier: "Marketplace.ID" }))
+export type ID = typeof ID.Type
+
+/** A capability-local identifier, e.g. an MCP server or skill id inside a plugin. */
+export const CapabilityID = Schema.String.pipe(
+  Schema.brand("Marketplace.CapabilityID"),
+  Schema.annotate({ identifier: "Marketplace.CapabilityID" }),
+)
+export type CapabilityID = typeof CapabilityID.Type
+
+/** A semantic version string. The manifest validator checks it with a strict semver parser. */
+export const Version = Schema.String.pipe(
+  Schema.brand("Marketplace.Version"),
+  Schema.annotate({ identifier: "Marketplace.Version" }),
+)
+export type Version = typeof Version.Type
+
+/**
+ * Categories are marketplace data, never a closed UI list: the catalog serves them and the client
+ * renders whatever it receives. The schema keeps the id opaque so adding a category needs no release.
+ */
+export const CategoryID = Schema.String.pipe(
+  Schema.brand("Marketplace.CategoryID"),
+  Schema.annotate({ identifier: "Marketplace.CategoryID" }),
+)
+export type CategoryID = typeof CategoryID.Type
+
+export const Platform = Schema.Literals(["windows", "macos", "linux", "wasm"]).annotate({
+  identifier: "Marketplace.Platform",
+})
+export type Platform = typeof Platform.Type
+
+/** Every capability a plugin can request, and the permission that must be granted for it. */
+export const Permission = Schema.Literals([
+  "mcp.connect",
+  "skills.use",
+  "agents.use",
+  "rules.use",
+  "hooks.use",
+  "secrets.use",
+]).annotate({ identifier: "Marketplace.Permission" })
+export type Permission = typeof Permission.Type
+
+export interface Publisher extends Schema.Schema.Type<typeof Publisher> {}
+export const Publisher = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  /** Set by the marketplace after publisher verification, never by the manifest author. */
+  verified: Schema.Boolean.pipe(optional),
+}).annotate({ identifier: "Marketplace.Publisher" })
+
+export interface Authentication extends Schema.Schema.Type<typeof Authentication> {}
+export const Authentication = Schema.Struct({
+  id: CapabilityID,
+  type: Schema.Literals(["oauth", "api-key", "none"]),
+  label: Schema.String,
+  /** OAuth scopes the user consents to. Google scopes are discovered at runtime, never required here. */
+  scopes: Schema.Array(Schema.String).pipe(optional),
+  /** Header an API key is sent in, e.g. `Authorization`. */
+  header: Schema.String.pipe(optional),
+}).annotate({ identifier: "Marketplace.Authentication" })
+export type Authentication = typeof Authentication.Type
+
+const HttpTransport = Schema.Struct({
+  type: Schema.tag("http"),
+  url: Schema.String,
+  headers: Schema.Record(Schema.String, Schema.String).pipe(optional),
+})
+const SseTransport = Schema.Struct({
+  type: Schema.tag("sse"),
+  url: Schema.String,
+  headers: Schema.Record(Schema.String, Schema.String).pipe(optional),
+})
+const StdioTransport = Schema.Struct({
+  type: Schema.tag("stdio"),
+  command: Schema.Array(Schema.String),
+  environment: Schema.Record(Schema.String, Schema.String).pipe(optional),
+})
+
+export type McpTransport = HttpTransport | SseTransport | StdioTransport
+export const McpTransport = Schema.Union([HttpTransport, SseTransport, StdioTransport]).pipe(
+  Schema.toTaggedUnion("type"),
+  Schema.annotate({ identifier: "Marketplace.McpTransport" }),
+)
+
+export interface McpServer extends Schema.Schema.Type<typeof McpServer> {}
+export const McpServer = Schema.Struct({
+  id: CapabilityID,
+  name: Schema.String,
+  transport: McpTransport,
+  /** Authentication requirement id from `authentication`, when the server needs a credential. */
+  auth: CapabilityID.pipe(optional),
+  /** Tool names the plugin can expose. Omitted means every tool the server publishes. */
+  tools: Schema.Array(Schema.String).pipe(optional),
+}).annotate({ identifier: "Marketplace.McpServer" })
+
+export interface SkillContribution extends Schema.Schema.Type<typeof SkillContribution> {}
+export const SkillContribution = Schema.Struct({
+  id: CapabilityID,
+  name: Schema.String,
+  description: Schema.String.pipe(optional),
+  /** Package-relative directory containing `SKILL.md`. */
+  path: Schema.String,
+}).annotate({ identifier: "Marketplace.SkillContribution" })
+
+export interface AgentContribution extends Schema.Schema.Type<typeof AgentContribution> {}
+export const AgentContribution = Schema.Struct({
+  id: CapabilityID,
+  name: Schema.String,
+  description: Schema.String.pipe(optional),
+  /** Third-party plugins can never register a primary agent. */
+  mode: Schema.Literals(["subagent", "all"]),
+  /** Package-relative markdown file with the agent's instructions. */
+  instructions: Schema.String,
+  /** Tool patterns the agent may use. Intersected with the plugin's own grants. */
+  tools: Schema.Array(Schema.String).pipe(optional),
+  model: Schema.String.pipe(optional),
+}).annotate({ identifier: "Marketplace.AgentContribution" })
+
+export interface RuleContribution extends Schema.Schema.Type<typeof RuleContribution> {}
+export const RuleContribution = Schema.Struct({
+  id: CapabilityID,
+  scope: Schema.Literals(["global", "project", "language", "file"]),
+  language: Schema.String.pipe(optional),
+  glob: Schema.String.pipe(optional),
+  /** Higher priority rules are applied later, so they win on conflict. */
+  priority: Schema.Int,
+  /** Package-relative markdown file with the rule text. */
+  path: Schema.String,
+}).annotate({ identifier: "Marketplace.RuleContribution" })
+
+export const HookEvent = Schema.Literals([
+  "before_agent",
+  "after_agent",
+  "before_tool",
+  "after_tool",
+  "before_file_modification",
+  "after_file_modification",
+]).annotate({ identifier: "Marketplace.HookEvent" })
+export type HookEvent = typeof HookEvent.Type
+
+/**
+ * Hooks are declarative. A plugin never runs code inside Censor: it can inject text, force an
+ * approval, deny an action, or write an audit record, and each action is bounded by the host.
+ */
+export const HookAction = Schema.Literals(["inject_instructions", "require_approval", "deny", "emit_audit_event"]).annotate({
+  identifier: "Marketplace.HookAction",
+})
+export type HookAction = typeof HookAction.Type
+
+export interface HookContribution extends Schema.Schema.Type<typeof HookContribution> {}
+export const HookContribution = Schema.Struct({
+  id: CapabilityID,
+  event: HookEvent,
+  action: HookAction,
+  /** Tool patterns the hook applies to, for tool and file events. */
+  tools: Schema.Array(Schema.String).pipe(optional),
+  /** Package-relative markdown or JSON file holding the payload the action uses. */
+  payload: Schema.String.pipe(optional),
+}).annotate({ identifier: "Marketplace.HookContribution" })
+
+export interface Capabilities extends Schema.Schema.Type<typeof Capabilities> {}
+export const Capabilities = Schema.Struct({
+  mcp: Schema.Array(McpServer).pipe(optional),
+  skills: Schema.Array(SkillContribution).pipe(optional),
+  agents: Schema.Array(AgentContribution).pipe(optional),
+  rules: Schema.Array(RuleContribution).pipe(optional),
+  hooks: Schema.Array(HookContribution).pipe(optional),
+}).annotate({ identifier: "Marketplace.Capabilities" })
+
+export interface Dependency extends Schema.Schema.Type<typeof Dependency> {}
+export const Dependency = Schema.Struct({
+  id: ID,
+  version: Version,
+}).annotate({ identifier: "Marketplace.Dependency" })
+
+export interface Documentation extends Schema.Schema.Type<typeof Documentation> {}
+export const Documentation = Schema.Struct({
+  homepage: Schema.String.pipe(optional),
+  readme: Schema.String.pipe(optional),
+  changelog: Schema.String.pipe(optional),
+}).annotate({ identifier: "Marketplace.Documentation" })
+
+export interface Release extends Schema.Schema.Type<typeof Release> {}
+export const Release = Schema.Struct({
+  channel: Schema.Literals(["stable", "beta", "dev"]).pipe(optional),
+  publishedAt: Schema.String.pipe(optional),
+  notes: Schema.String.pipe(optional),
+}).annotate({ identifier: "Marketplace.Release" })
+
+/**
+ * The `plugin.json` manifest format. `manifestVersion` gates incompatible evolutions: a newer
+ * Censor rejects manifests it does not understand instead of guessing.
+ */
+export interface Manifest extends Schema.Schema.Type<typeof Manifest> {}
+export const Manifest = Schema.Struct({
+  manifestVersion: Schema.Literal(1),
+  id: ID,
+  name: Schema.String,
+  description: Schema.String,
+  version: Version,
+  author: Schema.String,
+  publisher: Publisher,
+  /** Package-relative image path. */
+  logo: Schema.String,
+  category: CategoryID,
+  tags: Schema.Array(Schema.String).pipe(optional),
+  minCensorVersion: Version,
+  platforms: Schema.Array(Platform),
+  capabilities: Capabilities,
+  authentication: Schema.Array(Authentication).pipe(optional),
+  permissions: Schema.Array(Permission),
+  dependencies: Schema.Array(Dependency).pipe(optional),
+  documentation: Documentation.pipe(optional),
+  release: Release.pipe(optional),
+}).annotate({ identifier: "Marketplace.Manifest" })
