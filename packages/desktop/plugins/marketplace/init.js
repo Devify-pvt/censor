@@ -10,17 +10,34 @@ function getView() {
     return _view || (_view = require("./view.js"));
 }
 
+const CATALOG_URL = "https://censor-ai.web.app/api/marketplace/catalog";
+const LINK_URL = "https://censor-ai.web.app/marketplace/link";
+const EXCHANGE_URL = "https://censor-ai.web.app/api/marketplace/link/exchange";
+const ACCOUNT_STORE_KEY = "marketplace.account";
+
 module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
     const Server = ctx.GetService("Server");
     const Dialog = ctx.GetService("Dialog");
     const Theme = ctx.GetService("Theme");
+    const Http = ctx.GetService("Http");
+    const System = ctx.GetService("System");
+    const Store = ctx.GetService("Store");
 
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor("");
+    const linkCode = ctx.CreateEditor("");
     // A newer request owns the state; an older in-flight answer is dropped.
     let generation = 0;
     let catalogGeneration = 0;
+    let rawCatalog = null;
+
+    const accountStore = Store.Value(ACCOUNT_STORE_KEY, null);
+    const savedAccount = accountStore.Get();
+    const initialAccount =
+        savedAccount && typeof savedAccount === "object" && savedAccount.token
+            ? { status: "linked", token: String(savedAccount.token), user: savedAccount.user || null, error: null }
+            : { status: "unlinked", token: null, user: null, error: null };
 
     const state = {
         tab: "installed", // "marketplace" | "installed" | "publishers"
@@ -28,6 +45,7 @@ module.exports = plugin.defineWindow((ctx) => {
         catalog: { status: "idle", items: [], categories: [], error: null },
         packages: { status: "idle", items: [], error: null },
         publishers: { status: "idle", items: [], error: null },
+        account: initialAccount,
         query: "",
         category: null,
         details: null,
@@ -71,26 +89,69 @@ module.exports = plugin.defineWindow((ctx) => {
         });
     }
 
+    async function httpJson(method, url, body) {
+        const headers = { accept: "application/json" };
+        if (state.account.token) headers.authorization = `Bearer ${state.account.token}`;
+        if (body !== undefined) headers["content-type"] = "application/json";
+        const res = await Http.FetchAsync({
+            url,
+            method,
+            headers,
+            ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+            timeout: 20,
+        });
+        if (!res.ok) {
+            const detail = res.json && (res.json.message || res.json.error || res.json._tag);
+            throw Object.assign(new Error(detail || res.error || `HTTP ${res.status}`), {
+                body: res.json,
+                status: res.status,
+            });
+        }
+        return res.json;
+    }
+
+    function filterCatalog(data) {
+        const plugins = Array.isArray(data) ? data : Array.isArray(data && data.plugins) ? data.plugins : [];
+        const categories = Array.isArray(data && data.categories) ? data.categories : [];
+        const q = state.query.trim().toLowerCase();
+        const cat = state.category;
+        const items = plugins
+            .map((entry) => (entry && entry.plugin ? entry.plugin : entry))
+            .filter((p) => {
+                if (!p) return false;
+                if (cat && p.category !== cat) return false;
+                if (!q) return true;
+                const name = String(p.name || "").toLowerCase();
+                const desc = String(p.description || "").toLowerCase();
+                const id = String(p.id || "").toLowerCase();
+                const pub = String((p.publisher && p.publisher.name) || "").toLowerCase();
+                return name.includes(q) || desc.includes(q) || id.includes(q) || pub.includes(q);
+            });
+        return { items, categories };
+    }
+
     function refreshCatalog() {
         const gen = ++catalogGeneration;
+        if (rawCatalog) {
+            const filtered = filterCatalog(rawCatalog);
+            state.catalog.items = filtered.items;
+            state.catalog.categories = filtered.categories;
+            state.catalog.status = "ready";
+            state.catalog.error = null;
+            fire();
+            return;
+        }
         state.catalog.status = "loading";
         state.catalog.error = null;
         fire();
         task.spawn(async () => {
             try {
-                const parts = [];
-                if (state.query) parts.push(`query=${encodeURIComponent(state.query)}`);
-                if (state.category) parts.push(`category=${encodeURIComponent(state.category)}`);
-                const suffix = parts.length > 0 ? `?${parts.join("&")}` : "";
-                const [items, categories] = await Promise.all([
-                    request("GET", `/api/experimental/marketplace/plugins${suffix}`),
-                    state.catalog.categories.length > 0
-                        ? Promise.resolve(state.catalog.categories)
-                        : request("GET", "/api/experimental/marketplace/categories"),
-                ]);
+                const data = await httpJson("GET", CATALOG_URL);
                 if (gen !== catalogGeneration) return;
-                state.catalog.items = Array.isArray(items) ? items : [];
-                state.catalog.categories = Array.isArray(categories) ? categories : [];
+                rawCatalog = data;
+                const filtered = filterCatalog(data);
+                state.catalog.items = filtered.items;
+                state.catalog.categories = filtered.categories;
                 state.catalog.status = "ready";
             } catch (error) {
                 if (gen !== catalogGeneration) return;
@@ -331,11 +392,60 @@ module.exports = plugin.defineWindow((ctx) => {
         if (state.tab === "publishers") refreshPublishers();
     }
 
+    function startLink() {
+        state.account.status = "linking";
+        state.account.error = null;
+        linkCode.SetText("");
+        fire();
+        System.OpenExternal(LINK_URL);
+    }
+
+    function cancelLink() {
+        state.account.status = state.account.token ? "linked" : "unlinked";
+        state.account.error = null;
+        linkCode.SetText("");
+        fire();
+    }
+
+    function exchangeLink() {
+        const code = String(linkCode.GetText ? linkCode.GetText() : "").trim();
+        if (!code) return;
+        state.account.status = "linking";
+        state.account.error = null;
+        fire();
+        task.spawn(async () => {
+            try {
+                const data = await httpJson("POST", EXCHANGE_URL, { code });
+                const token = (data && (data.token || data.accessToken || data.access_token)) || null;
+                if (!token) throw new Error(I18n.T("account.error"));
+                const user = (data && (data.user || data.account)) || null;
+                state.account = { status: "linked", token: String(token), user, error: null };
+                accountStore.Set({ token: state.account.token, user });
+                linkCode.SetText("");
+                rawCatalog = null;
+                if (state.tab === "marketplace") refreshCatalog();
+            } catch (error) {
+                state.account.status = "failed";
+                state.account.error = message(error);
+            }
+            fire();
+        });
+    }
+
+    function unlinkAccount() {
+        state.account = { status: "unlinked", token: null, user: null, error: null };
+        accountStore.Set(null);
+        rawCatalog = null;
+        fire();
+        if (state.tab === "marketplace") refreshCatalog();
+    }
+
     const env = {
         I18n,
         Theme,
         state,
         search,
+        linkCode,
         open,
         refreshInstalled,
         refreshCatalog,
@@ -350,6 +460,10 @@ module.exports = plugin.defineWindow((ctx) => {
         setCategory,
         clearSearch,
         installedOf,
+        startLink,
+        cancelLink,
+        exchangeLink,
+        unlinkAccount,
         version: () => changed.Version(),
     };
 
@@ -366,9 +480,9 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddDialog({
         id: "plugins",
         title: I18n.T("title"),
-        size: "large",
+        size: "fullscreen",
         render: (v) => {
-            const version = `${changed.Version()}|${state.tab}|${state.installed.status}|${state.installed.items.length}|${state.catalog.status}|${state.catalog.items.length}|${state.packages.status}|${state.packages.items.length}|${state.publishers.status}|${state.publishers.items.length}|${state.detailsStatus}|${Theme.Current().id}|${I18n.Locale().id}`;
+            const version = `${changed.Version()}|${state.tab}|${state.account.status}|${state.installed.status}|${state.installed.items.length}|${state.catalog.status}|${state.catalog.items.length}|${state.packages.status}|${state.packages.items.length}|${state.publishers.status}|${state.publishers.items.length}|${state.detailsStatus}|${Theme.Current().id}|${I18n.Locale().id}`;
             return v.Memo("plugins-dialog", version, () => getView().render(env, v));
         },
     });

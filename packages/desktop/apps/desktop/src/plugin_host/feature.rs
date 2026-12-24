@@ -265,7 +265,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         );
         builder.register_overlay(
             opencode_kernel::OverlayRegistration::<App>::new("plugin.dialog.standard")
-                .with_is_open(|s| runtime::engine::ready(s).is_some() && s.plugins.dialog.is_some())
+                .with_is_open(|s| runtime::engine::ready(s).is_some() && s.plugins.dialog.is_some() && !ui::is_panel_dialog(s))
                 .with_render(crate::overlays::layer::DIALOG, |s, cx| {
                     let p = &crate::palette::pal(s.dark(cx));
                     dialog_view_in(s, p, cx, opencode_plugin_spec::DialogLayer::Standard)
@@ -286,7 +286,7 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         );
         builder.register_overlay(
             opencode_kernel::OverlayRegistration::<App>::new("plugin.dialog")
-                .with_is_open(|s| runtime::engine::ready(s).is_some() && s.plugins.dialog.is_some())
+                .with_is_open(|s| runtime::engine::ready(s).is_some() && s.plugins.dialog.is_some() && !ui::is_panel_dialog(s))
                 .with_render(crate::overlays::layer::ELEVATED_DIALOG, |s, cx| {
                     let p = &crate::palette::pal(s.dark(cx));
                     dialog_view_in(s, p, cx, opencode_plugin_spec::DialogLayer::Elevated)

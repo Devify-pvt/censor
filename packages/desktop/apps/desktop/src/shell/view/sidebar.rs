@@ -406,10 +406,10 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
                 .children(header_slots_iter.take().unwrap_or_default())
         }))
         .children(actions_el)
-        .children({
+        .children(show_actions.then(|| {
             let sections = crate::plugin_host::sidebar_section_slots(s, p);
             (!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))
-        })
+        }).flatten())
         .children(show_actions.then(|| el().key("tabs-gap").w_full().h(section_head::NAV_GAP)))
         // The history header reads sidebar_w to decide which buttons fit. Its resize must
         // not rebuild the session list, whose rows only need the new layout constraints.

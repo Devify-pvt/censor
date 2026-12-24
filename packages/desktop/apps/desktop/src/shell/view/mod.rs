@@ -509,13 +509,11 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // the side region's flight by layout in Desktop too, on whole device pixels. Under a phone's
     // side insets the frame reaches the screen's edge and the page (`panel`) sits inside them.
     let sw = opencode_ui::style::settled_software();
-    // The right dock attaches flush to the page; shut, the page keeps an 8 pt gutter on that side.
     let side_attached = side_mounted && s.side_open() && !s.settings_open() && matches!(*s.route, Route::Session { .. });
     let page_corners = if sb.narrow_bleed_x { [10.0, 10.0, 0.0, 0.0] } else if side_attached { [10.0, 0.0, 0.0, 10.0] } else { [10.0; 4] };
     let surface = |frame: El| {
         let frame = frame.grow(1.0).shrink().min_w(0.0).min_h(0.0).ml(if sb.narrow_bleed_x || s.sidebar_shown_w() > 0.0 { 0.0 } else { 8.0 }).mt(chrome().top())
-            .mr(if side_attached || s.narrow() { 0.0 } else { 8.0 }).mb(sb.panel_mb)
-            .fill(p.bg_deep);
+            .mr(if side_attached || s.narrow() { 0.0 } else { 8.0 }).mb(sb.panel_mb).fill(p.bg_deep);
         // One curved black page: outer corner wedges fall back to the window's layer-1 ground
         // without clipping the retained timeline.
         let frame = frame.corners(page_corners).child(
@@ -561,7 +559,12 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
         clear_rendered_dock(s);
     }
     let panel_body = draft_handoff(s, panel_body)
-        .child(if s.settings_open() { settings_region(s, p, settings_sz) } else { match &*s.route {
+        .child(if s.settings_open() {
+            settings_region(s, p, settings_sz)
+        } else if let Some(plugins) = crate::plugin_host::ui::panel_dialog(s, p) {
+            plugins
+        } else {
+            match &*s.route {
             Route::Home if home_needs_panel => home_region(
                 s,
                 p,
@@ -574,7 +577,8 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
             Route::Automations => automations_region(s, p, [panel_sz.0, panel_sz.1]),
             Route::Session { id, .. } => session_page(s, p, id),
             Route::Draft(_) => draft_region(s, p, panel_sz),
-        } });
+            }
+        });
     let drop_overlay = crate::dropzone::overlay(s, p, panel_sz).clip_corners([10.0, 10.0, drop_bot_r, drop_bot_r]);
     let page = col()
         .key("panel")

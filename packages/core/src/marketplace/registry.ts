@@ -9,7 +9,7 @@ import { KV } from "../kv.js"
 import { CategoryTable, PluginTable, VersionTable } from "./sql.js"
 
 /** Where the marketplace service lives when nothing configures another address. */
-export const DEFAULT_URL = "https://marketplace.opencode.ai"
+export const DEFAULT_URL = "https://censor-ai.web.app/marketplace"
 /** KV key of the last successful catalog sync. */
 export const SYNC_KEY = "marketplace.sync"
 const DEFAULT_TTL = 15 * 60_000

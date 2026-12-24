@@ -60,5 +60,12 @@
   "publisher.revokedAt": "Revoked",
   "error.load": "Could not load plugins",
   "error.server": "No Censor server is connected",
-  "command.open": "Open plugins"
+  "command.open": "Open plugins",
+  "account.connect": "Connect account",
+  "account.connected": "Connected",
+  "account.disconnect": "Disconnect",
+  "account.code.placeholder": "Paste link code from browser",
+  "account.submit": "Connect",
+  "account.cancel": "Cancel",
+  "account.error": "Could not connect account"
 }

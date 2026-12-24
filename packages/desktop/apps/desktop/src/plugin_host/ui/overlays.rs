@@ -289,6 +289,46 @@ pub fn dialog_card(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, E
     dialog_card_at(app, p, win).map(|(key, card, _)| (key, card))
 }
 
+/// Whether the open plugin dialog is the Plugins page, which fills the main panel instead of a
+/// small modal so the sidebar and the central chrome stay visible.
+pub fn is_panel_dialog(app: &App) -> bool {
+    app.plugins
+        .dialog
+        .as_ref()
+        .is_some_and(|open| open.plugin.as_ref() == "marketplace" && open.id == "plugins")
+}
+
+/// The Plugins page rendered for the main panel (`shell/view/mod.rs`), without a modal scrim or
+/// separate card: Esc dismisses it back to the session.
+pub fn panel_dialog(app: &App, p: &Pal) -> Option<El> {
+    let open = app.plugins.dialog.as_ref()?;
+    if !is_panel_dialog(app) {
+        return None;
+    }
+    let (i, _) = app.plugins.running().find(|(_, pl)| pl.half.id == open.plugin)?;
+    let f = app.plugins.list[i]
+        .half
+        .contribs
+        .borrow()
+        .dialogs
+        .iter()
+        .find(|c| c.spec.id == open.id)?
+        .f("render")
+        .cloned()?;
+    let content = render(app, p, i, &["dialog:", open.id.as_str()].concat(), &f, map([("data", open.data.clone())]));
+    Some(
+        col()
+            .key("plugins-panel")
+            .w_full()
+            .h_full()
+            .on_escape(|s: &mut App, tx: &mut Tx| {
+                requests::dismiss_dialog(s, tx);
+                tx.instant();
+            })
+            .child(content),
+    )
+}
+
 /// [`dialog_card`], and the top edge the card keeps when it's one that only grows downward (a
 /// tall one: `dialog.css:163-170`).
 fn dialog_card_at(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El, Option<f32>)> {
@@ -377,7 +417,7 @@ pub fn dialog_view_in(app: &App, p: &Pal, cx: &rune::Cx<App>, target: opencode_p
 }
 
 pub(in crate::plugin_host) fn dialog_view_in_impl(app: &App, p: &Pal, cx: &rune::Cx<App>, target: opencode_plugin_spec::DialogLayer) -> Vec<El> {
-    if dialog_layer(app) != Some(target) {
+    if dialog_layer(app) != Some(target) || is_panel_dialog(app) {
         return Vec::new();
     }
     dialog_view(app, p, cx)

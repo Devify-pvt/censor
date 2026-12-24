@@ -45,11 +45,11 @@ impl Scheme {
 named_enum! {
     /// Where the navigation lives, derived from it ([`crate::Settings::effective_tab_layout`]).
     TabLayout {
-        /// "Top tabs": a strip in the titlebar. Desktop's default.
+        /// "Top tabs": a strip in the titlebar.
         Horizontal => "horizontal", "settings.general.row.interfaceMode.top",
-        /// "Side tabs": a list in the sidebar.
+        /// "Side tabs": a list in the left sidebar. Censor's default.
         Vertical => "vertical", "settings.general.row.interfaceMode.side",
-    } default Horizontal
+    } default Vertical
 }
 
 impl TabLayout {

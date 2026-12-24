@@ -827,7 +827,7 @@ fs.writeFileSync(path.join(nextDir, 'split-manifest.json'), JSON.stringify(manif
   if (-not (Test-Path -LiteralPath $jsBuiltinsPath -PathType Leaf)) {
     throw "Missing generated js_builtins.rs at '$jsBuiltinsPath' (rebuild without -SkipCargo)."
   }
-  $pluginIndex = @(Get-Content -Raw -LiteralPath $pluginIndexPath | ConvertFrom-Json)
+  $pluginIndex = @(Get-Content -Raw -LiteralPath $pluginIndexPath | ConvertFrom-Json | ForEach-Object { $_ })
   if ($pluginIndex.Count -eq 0) {
     throw "web plugin bytecode pack index is empty: $pluginIndexPath"
   }

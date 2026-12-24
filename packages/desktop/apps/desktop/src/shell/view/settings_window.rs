@@ -74,7 +74,9 @@ pub(super) fn shell(s: &App, cx: &mut Cx<App>) -> El {
         .shrink()
         .min_h(0.0)
         .radius(10.0)
-        .fill(p.bg_base)
+        // The window's ground, as the main window's panel is: a theme whose bg-base lifts to
+        // grey keeps Settings black instead (#user settings grey).
+        .fill(p.bg_deep)
         .elevate(p.raised)
         .clip_soft(0.0)
         .child(super::settings_region(s, p, settings_sz));

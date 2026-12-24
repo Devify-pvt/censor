@@ -12,6 +12,7 @@ pub(crate) mod nodes;
 #[cfg(feature = "office")]
 mod office_nodes;
 pub(super) mod overlays;
+pub(crate) use overlays::{is_panel_dialog, panel_dialog};
 pub(crate) mod panel_cache;
 pub mod panels;
 pub(crate) mod prompt_dialog;

@@ -496,6 +496,9 @@ pub fn view(s: &App, p: &Pal) -> El {
         .shrink()
         .min_h(0.0)
         .child(actions)
+        // Plugin sidebar entries (Plugins) belong with the navigation actions, below Automations,
+        // not floating above them at the top of the sidebar.
+        .children(crate::plugin_host::sidebar_section_slots(s, p))
         .child(el().key("nav-actions-gap").w_full().h(section_head::NAV_GAP))
         .child(panes)
 }

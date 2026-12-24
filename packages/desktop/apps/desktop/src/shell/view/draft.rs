@@ -110,7 +110,7 @@ fn logo() -> El {
 
 fn greeting(p: &Pal) -> El {
     let font = TextStyle { size: H2.size + 5.0, ..H2 };
-    text(format!("Hey {}, what should we build today?", system_user_name()))
+    text(format!("Welcome back, {}. Where should we pick up?", system_user_name()))
         .key("draft-greeting")
         .font(font)
         .color(p.text)
@@ -223,7 +223,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, _panel_sz: (f32, f32)) -> El {
     let root = root
         .child(header)
         .child(above)
-        .child(col().key("draft-column").w_full().px(24.0).center().mb(72.0).child(content))
+        .child(col().key("draft-column").w_full().px(24.0).center().mb(24.0).child(content))
         .children(super::home::tip::new_session(s, p));
     #[cfg(not(target_arch = "wasm32"))]
     let root = root.children(crate::egg::view::over(s, p));

@@ -198,14 +198,17 @@ const cards: Card[] = [
 // file has a family name of its own, and a title names all three: Latin first, the others for
 // anything it lacks.
 const mono = { latin: "OpenMono", cyrillic: "OpenMono Cyrillic", rest: "OpenMono Rest" }
+const monoFonts = []
+// wawoff2's WASM bindings share one output buffer, so these decompressions must stay sequential.
+for (const [group, name] of Object.entries(mono)) {
+  monoFonts.push({
+    name,
+    data: exact(await decompress(await read(`src/asset/fonts/openmono-regular-${group}.woff2`))),
+    weight: 400 as const,
+  })
+}
 const fonts = [
-  ...(await Promise.all(
-    Object.entries(mono).map(async ([group, name]) => ({
-      name,
-      data: exact(await decompress(await read(`src/asset/fonts/openmono-regular-${group}.woff2`))),
-      weight: 400 as const,
-    })),
-  )),
+  ...monoFonts,
   // The site's Inter (src/asset/fonts/inter-latin.woff2) at the optical size a browser picks for
   // 32 px, as a static file: Satori can't set variable axes. Made with fontTools:
   //   uvx --from 'fonttools[woff]==4.60.1' python -c "from fontTools.ttLib import TTFont; from fontTools.varLib

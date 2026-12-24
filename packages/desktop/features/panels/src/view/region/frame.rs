@@ -613,11 +613,14 @@ pub(super) fn finish_story_card(
 
 #[inline(never)]
 fn card_frame(p: &Pal) -> El {
-    // The right dock continues the central page: square where they meet, rounded on the window's
-    // edge, with one bold line marking the chat's end.
+    // The right dock joins the central panel into one surface: square on the left edge, rounded on
+    // the outer right edge, with an 8 pt gap at the far right and bottom.
     col()
         .w_full()
+        .mr(8.0)
+        .mb(8.0)
         .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
+        .clip_corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
         .fill(p.bg_deep)
         .child(el().key("side-separator").pin(Some(0.0), Some(0.0), None, Some(0.0)).w(1.0).fill(p.q.border_strong).paint_order(1))
 }
