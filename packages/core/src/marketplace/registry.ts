@@ -13,11 +13,15 @@ export const DEFAULT_URL = "https://marketplace.opencode.ai"
 /** KV key of the last successful catalog sync. */
 export const SYNC_KEY = "marketplace.sync"
 const DEFAULT_TTL = 15 * 60_000
+/** Short retry window after a failed sync, so a fresh install recovers without user action. */
+const RETRY_AFTER_FAILURE = 30_000
 
 export interface Sync {
   readonly url: string
   readonly etag?: string
   readonly fetchedAt: number
+  /** When the last refresh failed, retry sooner than the normal TTL. */
+  readonly failedAt?: number
 }
 
 /** The catalog document the marketplace service serves at `/v1/catalog.json`. */
@@ -171,34 +175,49 @@ export function make(options: Options = {}) {
           const maxAge = input?.ttl ?? ttl
           const sync = (yield* kv.get(SYNC_KEY)) as Sync | undefined
           const same = sync?.url === target
-          if (!input?.force && same && Date.now() - sync.fetchedAt < maxAge) return
+          const now = Date.now()
+          if (!input?.force && same) {
+            // A failed sync does not retry on the immediately following request: wait one short
+            // backoff window before trying the upstream again, even if TTL is shorter.
+            if (sync.failedAt !== undefined) {
+              if (now - sync.failedAt < Math.max(RETRY_AFTER_FAILURE, Math.min(maxAge, RETRY_AFTER_FAILURE))) return
+            } else if (now - sync.fetchedAt < maxAge) return
+          }
+          const failed = () =>
+            kv.set(SYNC_KEY, { url: target, ...(same && sync?.etag ? { etag: sync.etag } : {}), fetchedAt: sync?.fetchedAt ?? 0, failedAt: Date.now() } as unknown as Schema.Json)
           const response = yield* Effect.tryPromise({
             try: () =>
               fetchFn(`${target}/v1/catalog.json`, {
-                headers: { accept: "application/json", ...(same && sync.etag ? { "if-none-match": sync.etag } : {}) },
+                headers: { accept: "application/json", ...(same && sync?.etag ? { "if-none-match": sync.etag } : {}) },
               }),
             catch: (error) => (error instanceof Error ? error : new Error(String(error))),
           }).pipe(Effect.orElseSucceed(() => undefined))
           if (!response) {
             yield* Effect.logWarning("marketplace catalog unreachable; keeping the cached catalog")
+            yield* failed()
             return
           }
-          if (response.status === 304 && same) {
-            yield* kv.set(SYNC_KEY, { ...sync, fetchedAt: Date.now() } as unknown as Schema.Json)
+          if (response.status === 304 && same && sync) {
+            yield* kv.set(SYNC_KEY, { ...sync, failedAt: undefined, fetchedAt: Date.now() } as unknown as Schema.Json)
             return
           }
           if (!response.ok) {
             yield* Effect.logWarning("marketplace catalog request failed", { status: response.status })
+            yield* failed()
             return
           }
           const body = yield* Effect.tryPromise({
             try: () => response.json() as Promise<unknown>,
             catch: (error) => (error instanceof Error ? error : new Error(String(error))),
           }).pipe(Effect.orElseSucceed(() => undefined))
-          if (body === undefined) return
+          if (body === undefined) {
+            yield* failed()
+            return
+          }
           const decoded = decode(body)
           if (decoded._tag === "Failure") {
             yield* Effect.logWarning("marketplace catalog is malformed; keeping the cached catalog")
+            yield* failed()
             return
           }
           yield* replace(decoded.success, { url: target, etag: response.headers.get("etag") ?? undefined })

@@ -120,4 +120,26 @@ describe("MarketplaceRegistry", () => {
       expect(yield* registry.search({})).toHaveLength(2)
     }),
   )
+
+  it.effect("keeps the cached catalog and records a failure for retry", () =>
+    Effect.gen(function* () {
+      const kv = yield* KV.Service
+      const registry = yield* MarketplaceRegistry.Service
+      yield* registry.refresh({ force: true })
+      const healthy = hits
+      broken = true
+      yield* registry.refresh({ force: true })
+      expect(hits).toBe(healthy + 1)
+      expect(yield* registry.search({})).toHaveLength(2)
+      const sync = (yield* kv.get(MarketplaceRegistry.SYNC_KEY)) as unknown as MarketplaceRegistry.Sync
+      expect(sync.failedAt).toEqual(expect.any(Number))
+      // The failure marker suppresses immediate hammering regardless of a short TTL.
+      yield* registry.refresh({ ttl: 0 })
+      expect(hits).toBe(healthy + 1)
+      broken = false
+      yield* registry.refresh({ force: true })
+      expect(hits).toBe(healthy + 2)
+      expect(yield* registry.search({})).toHaveLength(2)
+    }),
+  )
 })
