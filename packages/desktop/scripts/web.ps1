@@ -215,11 +215,7 @@ if (-not $NoBuild) {
       '--config', 'profile.release.package.rune-paint.opt-level=3',
       '--config', 'profile.release.package.rune-cpu-boot.opt-level=3'
     )
-    if (-not $env:CARGO_PROFILE_RELEASE_OPT_LEVEL) { $cargoArgs += @('--config', 'profile.release.opt-level="z"') }
-    if (-not $env:CARGO_PROFILE_RELEASE_LTO) { $cargoArgs += @('--config', $(if ($fastRelease) { 'profile.release.lto="thin"' } else { 'profile.release.lto="fat"' })) }
-    if (-not $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS) { $cargoArgs += @('--config', $(if ($fastRelease) { 'profile.release.codegen-units=16' } else { 'profile.release.codegen-units=1' })) }
     if (-not $env:CARGO_PROFILE_RELEASE_DEBUG) { $cargoArgs += @('--config', 'profile.release.debug=0') }
-    if (-not $env:CARGO_PROFILE_RELEASE_STRIP) { $cargoArgs += @('--config', 'profile.release.strip="debuginfo"') }
     if (-not $env:CARGO_PROFILE_RELEASE_INCREMENTAL) { $cargoArgs += @('--config', 'profile.release.incremental=false') }
   } else {
     if (-not $env:CARGO_PROFILE_DEV_DEBUG) { $cargoArgs += @('--config', 'profile.dev.debug=0') }
