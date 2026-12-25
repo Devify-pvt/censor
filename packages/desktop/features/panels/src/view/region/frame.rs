@@ -494,7 +494,7 @@ pub(super) fn finish_side_region(
     }
     column = column.child(
         el().key("side-dim")
-            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .pin(Some(0.0), Some(8.0), Some(0.0), Some(0.0))
             .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
             .fill(p.bg_deep)
             .opacity(if prep.col_open { 0.0 } else { 1.0 })
@@ -605,7 +605,7 @@ pub(super) fn finish_story_card(
     bottom_corners: Option<[f32; 2]>,
 ) -> El {
     card_frame(p)
-        .corners([CARD_RADIUS; 4])
+        .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
         .child(wrap_body_clip(p, body, true, bottom_corners))
         .key("side-panel")
         .size(width, height)
@@ -613,16 +613,14 @@ pub(super) fn finish_story_card(
 
 #[inline(never)]
 fn card_frame(p: &Pal) -> El {
-    // The right dock joins the central panel into one surface: square on the left edge, rounded on
-    // the outer right edge, with an 8 pt gap at the far right and bottom.
+    // The right dock is a detached panel: rounded on its outer (right) corners with gaps around it
+    // so the background theme shows through on the top, right, and bottom.
     col()
         .w_full()
-        .mr(8.0)
-        .mb(8.0)
+        .mt(8.0)
         .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
         .clip_corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
         .fill(p.bg_deep)
-        .child(el().key("side-separator").pin(Some(0.0), Some(0.0), None, Some(0.0)).w(1.0).fill(p.q.border_strong).paint_order(1))
 }
 
 pub(super) fn side_bottom_corners(

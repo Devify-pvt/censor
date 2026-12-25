@@ -41,9 +41,9 @@ const SESSION_FIT_W: f32 = 450.0;
 const REVIEW_FIT_W: f32 = 480.0;
 const REVIEW_FIT_SPLIT_W: f32 = 800.0;
 /// The row's inline insets (`px-[var(--shell-inline-inset,8px)]`) and the gap between its panes.
-/// Central and right panels are combined (no middle gap); the right panel keeps its own outer right gap.
+/// Keep a visible gap between the central and right panels so the background theme shows through.
 const ROW_INSET: f32 = 0.0;
-const ROW_GAP: f32 = 0.0;
+const ROW_GAP: f32 = 8.0;
 
 /// Explicit state machine tracking whether a divider drag promotes a compact (tape) panel to Full.
 ///
