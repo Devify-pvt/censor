@@ -40,7 +40,7 @@ module.exports = plugin.defineWindow((ctx) => {
             : { status: "unlinked", token: null, user: null, error: null };
 
     const state = {
-        tab: "installed", // "marketplace" | "installed" | "publishers"
+        tab: "marketplace", // "marketplace" | "installed" | "publishers"
         installed: { status: "idle", items: [], error: null },
         catalog: { status: "idle", items: [], categories: [], error: null },
         packages: { status: "idle", items: [], error: null },
@@ -111,11 +111,17 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function filterCatalog(data) {
-        const plugins = Array.isArray(data) ? data : Array.isArray(data && data.plugins) ? data.plugins : [];
-        const categories = Array.isArray(data && data.categories) ? data.categories : [];
+        // The Censor website catalog is one JSON document: `entries` holds the plugins and
+        // `categories` the category chips.
+        const entries = Array.isArray(data) ? data : Array.isArray(data && data.entries) ? data.entries : [];
+        const rawCategories = Array.isArray(data && data.categories) ? data.categories : [];
+        const categories = rawCategories
+            .filter((category) => category && category.id)
+            .map((category) => ({ id: category.id, name: category.name || category.label || category.id }));
         const q = state.query.trim().toLowerCase();
         const cat = state.category;
-        const items = plugins
+        const items = entries
+            .filter((entry) => entry && (entry.type ? entry.type === "plugin" : true))
             .map((entry) => (entry && entry.plugin ? entry.plugin : entry))
             .filter((p) => {
                 if (!p) return false;
