@@ -7,16 +7,16 @@ const ui = require("@opencode/ui");
 
 const view = {};
 
-// Typography matching the shell's 13 pt UI face, styled for the white marketplace theme.
-const BODY = Object.freeze({ size: 13, weight: "regular", lineHeight: 18, tracking: -0.04, color: "#111827" });
-const TITLE = Object.freeze({ size: 13, weight: "medium", lineHeight: 16, tracking: -0.04, color: "#111827" });
-const MUTED = Object.freeze({ size: 12, weight: "regular", lineHeight: 16, tracking: -0.04, color: "#6B7280" });
-const FAINT = Object.freeze({ size: 12, weight: "regular", lineHeight: 16, tracking: -0.04, color: "#9CA3AF" });
+// Typography matching the shell's 13 pt UI face, themed through the shared tokens.
+const BODY = Object.freeze({ size: 13, weight: "regular", lineHeight: 18, tracking: -0.04, color: "text-chrome" });
+const TITLE = Object.freeze({ size: 13, weight: "medium", lineHeight: 16, tracking: -0.04, color: "text-chrome" });
+const MUTED = Object.freeze({ size: 12, weight: "regular", lineHeight: 16, tracking: -0.04, color: "text-muted" });
+const FAINT = Object.freeze({ size: 12, weight: "regular", lineHeight: 16, tracking: -0.04, color: "text-faint" });
 const ENTRY = Object.freeze({ w: "full", gap: 10, px: 10, py: 6, radius: 6, align: "center" });
-const RULE = Object.freeze({ w: "full", h: 0.5, fill: "#E5E7EB" });
+const RULE = Object.freeze({ w: "full", h: 0.5, fill: "border-weak" });
 const EMPTY = Object.freeze({ w: "full", gap: 6, px: 16, py: 24 });
 const ROW = Object.freeze({ w: "full", gap: 4, px: 16, py: 10 });
-const CARD = Object.freeze({ w: "full", gap: 6, px: 12, py: 10, radius: 8, fill: "#F9FAFB" });
+const CARD = Object.freeze({ w: "full", gap: 6, px: 12, py: 10, radius: 8, fill: "surface-1" });
 
 const TONE = Object.freeze({
     Active: "success",
@@ -43,21 +43,17 @@ view.entry = (env) => {
     );
 };
 
-const HEADING = Object.freeze({ size: 20, weight: "medium", lineHeight: 26, tracking: -0.02, color: "#111827" });
+const HEADING = Object.freeze({ size: 20, weight: "medium", lineHeight: 26, tracking: -0.02, color: "text-chrome" });
 
 view.render = (env) => {
     const s = env.state;
     const installedTab = { id: "installed", label: env.I18n.T("tab.installed") };
     if (s.installed.status === "ready") installedTab.badge = String(s.installed.items.length);
-    const tabs = ui.tabs({
-        items: [
-            { id: "marketplace", label: env.I18n.T("tab.marketplace") },
-            installedTab,
-            { id: "publishers", label: env.I18n.T("tab.publishers") },
-        ],
-        value: s.tab,
-        onChange: (event) => env.setTab(event && event.value),
-    });
+    const tabs = ui.row({ gap: 4, shrink: true, minW: 0 }, [
+        ui.button({ key: "tab-marketplace", text: env.I18n.T("tab.marketplace"), variant: s.tab === "marketplace" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("marketplace") }),
+        ui.button({ key: "tab-installed", text: env.I18n.T("tab.installed"), variant: s.tab === "installed" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("installed") }),
+        ui.button({ key: "tab-publishers", text: env.I18n.T("tab.publishers"), variant: s.tab === "publishers" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("publishers") }),
+    ]);
     const search = ui.field({
         key: "marketplace-search",
         editor: env.search,
@@ -69,79 +65,21 @@ view.render = (env) => {
     const clear = s.query
         ? ui.button({ text: env.I18n.T("action.clear"), variant: "ghost-muted", size: "small", onPress: () => env.clearSearch() })
         : null;
-    const accountBar = renderAccountBar(env);
     const content =
         s.tab === "installed" ? installed(env) : s.tab === "publishers" ? publishers(env) : marketplace(env);
     // Central-page pattern: the heading and pill tabs sit on the top row, a full-width search
-    // bar below it, and the categories/results in the same column pattern underneath.
-    return ui.col({ w: "full", h: "full", px: 28, py: 24, gap: 18, fill: "#FFFFFF" }, [
-        ui.row({ w: "full", gap: 12, align: "center" }, [
+    // bar below it, and the categories/results in the same column pattern underneath. The results
+    // scroll in their own viewport so the header and search stay put and overflow is reachable.
+    return ui.col({ w: "full", h: "full", px: 28, py: 24, gap: 18, shrink: true, minW: 0, fill: "bg-base" }, [
+        ui.row({ w: "full", gap: 12, align: "center", shrink: true, minW: 0 }, [
             ui.text(env.I18n.T("sidebar.label"), HEADING),
-            ui.spacer({ grow: 1 }),
-            accountBar,
+            ui.box({ grow: 1, shrink: true, minW: 0 }),
             tabs,
         ]),
-        accountLinkRow(env),
-        ui.row({ w: "full", gap: 8, align: "center" }, [search, clear]),
-        content,
+        ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [search, clear]),
+        ui.col({ key: "plugins-scroll", w: "full", grow: 1, minH: 0, shrink: true, minW: 0, scrollY: true }, [content]),
     ]);
 };
-
-function renderAccountBar(env) {
-    const acc = env.state.account || { status: "unlinked" };
-    if (acc.status === "linked") {
-        const label = (acc.user && (acc.user.email || acc.user.name)) || env.I18n.T("account.connected");
-        return ui.row({ gap: 8, align: "center" }, [
-            ui.text(String(label), MUTED),
-            ui.button({
-                key: "account-disconnect",
-                text: env.I18n.T("account.disconnect"),
-                variant: "ghost-muted",
-                size: "small",
-                onPress: () => env.unlinkAccount(),
-            }),
-        ]);
-    }
-    return ui.button({
-        key: "account-connect",
-        text: env.I18n.T("account.connect"),
-        variant: "ghost-muted",
-        size: "small",
-        onPress: () => env.startLink(),
-    });
-}
-
-function accountLinkRow(env) {
-    const acc = env.state.account || { status: "unlinked" };
-    if (acc.status !== "linking" && acc.status !== "failed") return null;
-    return ui.col({ w: "full", gap: 6 }, [
-        ui.row({ w: "full", gap: 8, align: "center" }, [
-            ui.field({
-                key: "account-link-code",
-                editor: env.linkCode,
-                placeholder: env.I18n.T("account.code.placeholder"),
-                label: env.I18n.T("account.code.placeholder"),
-                size: "medium",
-                grow: 1,
-            }),
-            ui.button({
-                key: "account-link-submit",
-                text: env.I18n.T("account.submit"),
-                variant: "neutral",
-                size: "small",
-                onPress: () => env.exchangeLink(),
-            }),
-            ui.button({
-                key: "account-link-cancel",
-                text: env.I18n.T("account.cancel"),
-                variant: "ghost-muted",
-                size: "small",
-                onPress: () => env.cancelLink(),
-            }),
-        ]),
-        acc.status === "failed" && acc.error ? ui.text(String(acc.error), { ...MUTED, color: "#DC2626" }) : null,
-    ]);
-}
 
 function loading() {
     return ui.row({ w: "full", py: 32, center: true }, [ui.loader({ size: 16 })]);
@@ -287,8 +225,8 @@ function marketplace(env) {
             }),
         ),
     ];
-    return ui.col({ w: "full", gap: 12 }, [
-        ui.row({ w: "full", gap: 6, wrap: true }, chips),
+    return ui.col({ w: "full", gap: 12, shrink: true, minW: 0 }, [
+        ui.row({ w: "full", gap: 6, shrink: true, minW: 0, wrap: true }, chips),
         catalog(env),
     ]);
 }
@@ -306,25 +244,67 @@ function catalog(env) {
     for (let i = 0; i < s.catalog.items.length; i += 2) {
         const left = catalogRow(env, s.catalog.items[i], i);
         const right = i + 1 < s.catalog.items.length ? catalogRow(env, s.catalog.items[i + 1], i + 1) : ui.spacer({ grow: 1 });
-        pairs.push(ui.row({ key: `catalog-pair-${i}`, w: "full", gap: 24, align: "center" }, [left, right]));
+        pairs.push(ui.row({ key: `catalog-pair-${i}`, w: "full", gap: 24, align: "center", shrink: true, minW: 0 }, [left, right]));
     }
-    return ui.col({ w: "full", gap: 12 }, pairs);
+    return ui.col({ w: "full", gap: 12, shrink: true, minW: 0 }, pairs);
 }
 
+const PLUGIN_ICONS = Object.freeze({
+    browser: "browser",
+    btw: "message",
+    context: "layers",
+    debug: "bug",
+    file: "folder",
+    goal: "target",
+    "microsoft-office": "file-text",
+    pairing: "link",
+    marketplace: "plugins",
+    review: "git-compare",
+    "rune-ui": "layout",
+    details: "info",
+    media: "image",
+    sources: "globe",
+    ssh: "terminal",
+    terminal: "terminal",
+    updater: "download",
+    usage: "chart",
+    wsl: "terminal",
+});
+
 function logo(item) {
-    const src = typeof item.logo === "string" ? item.logo : "";
-    if (/^https?:\/\//.test(src)) return ui.image({ src, w: 36, h: 36 }, ui.icon("extensions", { size: 18, color: "#6B7280" }));
-    return ui.box({ w: 36, h: 36, center: true, radius: 8, fill: "#F3F4F6" }, [
-        ui.icon("extensions", { size: 18, color: "#6B7280" }),
+    const src = typeof item.icon === "string" && /^https?:\/\//.test(item.icon)
+        ? item.icon
+        : typeof item.logo === "string" && /^https?:\/\//.test(item.logo)
+          ? item.logo
+          : "";
+    if (src) {
+        return ui.box({ w: 36, h: 36, center: true, radius: 8, fill: "surface-1", clip: true }, [
+            ui.image({ src, w: 36, h: 36, fit: "contain" }, ui.icon(PLUGIN_ICONS[item.id] || "plugins", { size: 18, color: "icon-weak" })),
+        ]);
+    }
+    const name = PLUGIN_ICONS[item.id] || "plugins";
+    return ui.box({ w: 36, h: 36, center: true, radius: 8, fill: "surface-1" }, [
+        ui.icon(name, { size: 18, color: "icon-weak" }),
     ]);
 }
 
 function catalogRow(env, item, i) {
     const isInstalled = Boolean(env.installedOf && env.installedOf(item.id));
+    const linked = env.state && env.state.account && env.state.account.linkedPlugin === item.name;
+    const right = item.bundled
+        ? ui.text(String(item.version || ""), FAINT)
+        : item.linkable
+          ? ui.row({ gap: 8, align: "center", shrink: true }, [
+                linked ? ui.badge({ text: env.I18n.T("marketplace.linked"), variant: "success" }) : null,
+                ui.icon("open", { size: 14, color: "icon-weak" }),
+            ])
+          : ui.icon(isInstalled ? "more-vertical" : "plus", { size: 16, color: "icon-weak" });
     return ui.row(
         {
             key: `catalog-${i}`,
             grow: 1,
+            shrink: true,
+            minW: 0,
             gap: 12,
             px: 12,
             py: 10,
@@ -336,16 +316,22 @@ function catalogRow(env, item, i) {
         },
         [
             logo(item),
-            ui.col({ gap: 2, grow: 1 }, [
-                ui.text(String(item.name), TITLE),
-                ui.text(String(item.description || ""), MUTED),
+            ui.col({ w: "full", gap: 2, grow: 1, shrink: true, minW: 0 }, [
+                ui.row({ gap: 8, align: "center", shrink: true, minW: 0 }, [
+                    ui.text(String(item.name), TITLE),
+                    item.bundled ? ui.badge({ text: env.I18n.T("marketplace.bundled"), variant: "subtle" }) : null,
+                    item.linkable ? ui.badge({ text: env.I18n.T("marketplace.integration"), variant: "accent" }) : null,
+                ]),
+                ui.text(String(item.description || item.tagline || ""), { ...MUTED, w: "full", shrink: true, minW: 0, wrap: true }),
             ]),
-            ui.icon(isInstalled ? "more-vertical" : "plus", { size: 16, color: "#6B7280" }),
+            right,
         ],
     );
 }
 
 function details(env, entry) {
+    if (entry.catalog) return catalogDetails(env, entry.catalog);
+    if (entry.bundled) return bundledDetails(env, entry.bundled);
     const plugin = entry.plugin || {};
     const publisher = plugin.publisher || {};
     const versions = entry.versions || [];
@@ -386,6 +372,108 @@ function details(env, entry) {
               ])
             : null,
         packageSection(env),
+    ]);
+}
+
+function catalogDetails(env, item) {
+    const publisher = item.publisher || {};
+    const publisherName = String(publisher.name || item.publisherName || publisher.id || item.publisher || "Censor");
+    const scopes = Array.isArray(item.linkScopes) ? item.linkScopes : [];
+    const linked = env.state && env.state.account && env.state.account.linkedPlugin === item.name;
+    const linkErr = env.state && env.state.action && env.state.action.id === "link" && env.state.action.status === "failed"
+        ? env.state.action.error
+        : null;
+    const linking = env.state && env.state.action && env.state.action.id === "link" && env.state.action.status === "running";
+    return ui.col({ w: "full", gap: 10, px: 16, py: 12 }, [
+        ui.row({ w: "full", gap: 8, align: "center" }, [
+            ui.button({
+                key: "details-back",
+                text: env.I18n.T("action.back"),
+                variant: "ghost-muted",
+                size: "small",
+                onPress: () => env.clearDetails(),
+            }),
+            ui.text(String(item.name || item.id), TITLE),
+            item.bundled ? ui.badge({ text: env.I18n.T("marketplace.bundled"), variant: "subtle" }) : null,
+            item.linkable ? ui.badge({ text: env.I18n.T("marketplace.integration"), variant: "accent" }) : null,
+            linked ? ui.badge({ text: env.I18n.T("marketplace.linked"), variant: "success" }) : null,
+        ]),
+        ui.text(String(item.description || item.tagline || ""), BODY),
+        ui.text(`${env.I18n.T("marketplace.publisher")}: ${publisherName}`, MUTED),
+        item.version
+            ? ui.text(`${env.I18n.T("marketplace.version")}: ${String(item.version || "")}`, FAINT)
+            : null,
+        scopes.length > 0
+            ? ui.col({ w: "full", gap: 4 }, [
+                ui.text(env.I18n.T("marketplace.scopes"), TITLE),
+                ...scopes.map((s, i) =>
+                    ui.col({ key: `scope-${i}`, w: "full", gap: 2 }, [
+                        ui.text(String(s.title || ""), BODY),
+                        ui.text(String(s.detail || ""), MUTED),
+                    ]),
+                ),
+            ])
+            : null,
+        item.linkable
+            ? ui.col({ w: "full", gap: 8 }, [
+                ui.text(env.I18n.T("marketplace.link.hint"), MUTED),
+                ui.row({ gap: 8, align: "center", shrink: true }, [
+                    ui.button({
+                        key: "link-open",
+                        text: env.I18n.T("action.link"),
+                        variant: "neutral",
+                        size: "small",
+                        onPress: () => env.openLink(item),
+                    }),
+                    ui.field({
+                        key: "link-code",
+                        editor: env.linkCode,
+                        placeholder: env.I18n.T("marketplace.link.code"),
+                        label: env.I18n.T("marketplace.link.code"),
+                        size: "small",
+                        grow: 1,
+                    }),
+                    ui.button({
+                        key: "link-exchange",
+                        text: env.I18n.T("action.connect"),
+                        variant: "ghost-muted",
+                        size: "small",
+                        disabled: linking,
+                        onPress: () => env.exchangeLinkCode(),
+                    }),
+                ]),
+                linkErr ? ui.text(String(linkErr), { ...FAINT, color: "status-danger" }) : null,
+            ])
+            : ui.text(env.I18n.T("marketplace.bundled.hint"), MUTED),
+    ]);
+}
+
+function bundledDetails(env, item) {
+    const publisher = item.publisher || {};
+    return ui.col({ w: "full", gap: 10, px: 16, py: 12 }, [
+        ui.row({ w: "full", gap: 8, align: "center" }, [
+            ui.button({
+                key: "details-back",
+                text: env.I18n.T("action.back"),
+                variant: "ghost-muted",
+                size: "small",
+                onPress: () => env.clearDetails(),
+            }),
+            ui.text(String(item.name || item.id), TITLE),
+            ui.badge({ text: env.I18n.T("marketplace.bundled"), variant: "accent" }),
+        ]),
+        ui.text(String(item.description || ""), BODY),
+        ui.text(`${env.I18n.T("marketplace.publisher")}: ${String(publisher.name || publisher.id || "Censor")}`, MUTED),
+        ui.text(
+            [
+                `${env.I18n.T("marketplace.requires")}: Censor ${String(item.contract || "")}`,
+                `${env.I18n.T("marketplace.version")}: ${String(item.version || "")}`,
+            ].join(" · "),
+            FAINT,
+        ),
+        ui.row({ w: "full", gap: 6, align: "center" }, [
+            ui.text(env.I18n.T("marketplace.bundled.hint"), MUTED),
+        ]),
     ]);
 }
 
