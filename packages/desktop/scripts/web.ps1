@@ -864,7 +864,7 @@ const builtins = fs.readFileSync(builtinsPath, 'utf8');
 const blockMatch = builtins.match(/pub static PSBC_PACKS:\s*&\[\(&str,\s*&str\)\]\s*=\s*&\[([\s\S]*?)\r?\n\];/);
 if (!blockMatch) fail('PSBC_PACKS not found in ' + builtinsPath);
 const embedded = new Map();
-for (const m of blockMatch[1].matchAll(/\("([^"]+)",\s*"([0-9a-f]{16})"\)/g)) {
+for (const m of blockMatch[1].matchAll(/\(\x22([^\x22]+)\x22,\s*\x22([0-9a-f]{16})\x22\)/g)) {
   if (embedded.has(m[1])) fail('duplicate PSBC_PACKS entry: ' + m[1]);
   embedded.set(m[1], m[2]);
 }
