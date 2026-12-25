@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   generate:
-    if: github.repository == 'anomalyco/opencode'
+    if: github.repository == 'Devify-pvt/censor'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -74,7 +74,7 @@ jobs:
   # Runs even when generate found no change, so an open catalog-refresh PR whose changes already landed on dev is closed.
   publish:
     needs: generate
-    if: github.repository == 'anomalyco/opencode' && github.ref == 'refs/heads/dev'
+    if: github.repository == 'Devify-pvt/censor' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:

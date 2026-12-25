@@ -65,7 +65,7 @@ defaults:
 
 jobs:
   plan:
-    if: github.repository == 'anomalyco/opencode' && !inputs.revoke_engine && !inputs.revoke_desktop
+    if: github.repository == 'Devify-pvt/censor' && !inputs.revoke_engine && !inputs.revoke_desktop
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.plan.outputs.version }}
@@ -1520,7 +1520,7 @@ jobs:
 
   # Emergency kill switch: revokes one or more bad sidecar engine versions on dev or latest without running any builds.
   revoke-engine:
-    if: github.repository == 'anomalyco/opencode' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.revoke_engine
+    if: github.repository == 'Devify-pvt/censor' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.revoke_engine
     concurrency:
       group: release-engines-${{ startsWith(inputs.revoke_engine, 'latest:') && 'latest' || 'dev' }}
       cancel-in-progress: false
@@ -1561,7 +1561,7 @@ jobs:
 
   # Emergency kill switch: revokes one or more bad desktop versions on dev or latest without running any builds.
   revoke-desktop:
-    if: github.repository == 'anomalyco/opencode' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.revoke_desktop
+    if: github.repository == 'Devify-pvt/censor' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && inputs.revoke_desktop
     concurrency:
       group: release-desktop-${{ startsWith(inputs.revoke_desktop, 'latest:') && 'latest' || 'dev' }}
       cancel-in-progress: false

@@ -82,7 +82,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       inputs.publish == true &&
-      github.repository == 'anomalyco/opencode' &&
+      github.repository == 'Devify-pvt/censor' &&
       github.ref == 'refs/heads/dev'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
