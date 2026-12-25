@@ -11,6 +11,27 @@
 
 Censor is an AI-powered development tool with a fast terminal interface, a native Rust desktop app, and an extensible plugin marketplace. It works across model providers and gives agents the tools to explore, edit, run, and review code.
 
+## Screenshots
+
+### Desktop
+
+<p align="center">
+  <img src="assets/desktop-home.png" alt="Censor desktop home screen" width="49%" />
+  <img src="assets/desktop-session.png" alt="Censor desktop active session with shell output" width="49%" />
+</p>
+
+### Mobile
+
+<p align="center">
+  <img src="assets/mobile-previews.jpeg" alt="See screenshots and previews in the chat" width="40%" />
+  <img src="assets/mobile-subagents.jpeg" alt="Watch subagents and shells as they run" width="40%" />
+</p>
+
+<p align="center">
+  <img src="assets/mobile-voice-call.jpeg" alt="Call your agent and talk it through hands-free" width="40%" />
+  <img src="assets/mobile-sessions.jpeg" alt="Pick up any session right where you left it" width="40%" />
+</p>
+
 ## Features
 
 - **Terminal UI** — side tabs, session timeline, built-in terminal pane, split diffs, and configurable themes.
