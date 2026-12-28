@@ -271,7 +271,7 @@ impl PluginSourcesHost for App {
                 }
                 None => {}
             },
-            Route::Session { .. } | Route::Home | Route::Automations => {}
+            Route::Session { .. } | Route::Home | Route::Automations | Route::Plugins => {}
         }
         if tabs.iter().any(|t| !t.is_draft() && t.server.is_sidecar()) {
             let busy_live = active.is_sidecar()

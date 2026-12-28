@@ -15,6 +15,7 @@ use self::frame::{
     prepare_side_frame, prepare_story_card, side_bottom_corners, side_card_base,
     side_region_outer_base, wrap_body_clip, wrap_side_body_inner,
 };
+pub use self::frame::{WORKSPACE_DIVIDER, WORKSPACE_MARGIN, WORKSPACE_RADIUS};
 pub(crate) use self::slot::SLOT_EPS;
 use self::slot::{SlotAxis, SlotEvent, SlotWidthPrep, dispatch_slot, prepare_slot};
 use super::{pane_box, split_handle};
@@ -231,7 +232,7 @@ pub fn side_region<H: PanelsHost + 'static>(
                     })
                 },
             );
-            card = card.child(wrap_body_clip(p, body, !sliding, bottom_corners));
+            card = card.child(wrap_body_clip(body, !sliding, bottom_corners));
         }
         finish_side_card(card, prep.col_open, shown)
     });

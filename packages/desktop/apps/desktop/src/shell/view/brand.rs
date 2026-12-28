@@ -1,14 +1,22 @@
-//! The Censor mark (`assets/censor-mark.png`), shared by the new-session wordmark and the
-//! titlebar's app-menu trigger so both draw the same logo from one decoded image.
+//! The Censor marks: the original app-menu logo and the chrome mascot used above the new-session composer.
 
 use rune::{El, el};
 
-/// The Censor mark at `size` pt, left to right in every language (it is a logo, not text).
+/// The shared app-menu mark at `size` pt, left to right in every language.
 pub(crate) fn mark(size: f32) -> El {
     static MARK: std::sync::OnceLock<rune::Image> = std::sync::OnceLock::new();
-    let image = MARK.get_or_init(|| {
+    image(size, &MARK, include_bytes!("../../../assets/censor-mark.png"))
+}
+
+/// The polished chrome mascot shown only above the new-session composer.
+pub(crate) fn welcome_mark(size: f32) -> El {
+    static MARK: std::sync::OnceLock<rune::Image> = std::sync::OnceLock::new();
+    image(size, &MARK, include_bytes!("../../../assets/censor-welcome.png"))
+}
+
+fn image(size: f32, image: &std::sync::OnceLock<rune::Image>, bytes: &'static [u8]) -> El {
+    let image = image.get_or_init(|| {
         let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
-        let bytes: &'static [u8] = include_bytes!("../../../assets/censor-mark.png");
         let owned: std::sync::Arc<[u8]> = std::sync::Arc::from(bytes);
         let image = cache.load(owned);
         let _ = image.wait();

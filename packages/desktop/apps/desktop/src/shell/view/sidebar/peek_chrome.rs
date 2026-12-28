@@ -178,6 +178,18 @@ pub(crate) fn toggle_button(s: &App, p: &Pal, open: bool, handoff: bool) -> El {
         .on_press(|s: &mut App, tx: &mut Tx| {
             s.toggle_sidebar(tx);
         });
+const SIDEBAR_LEFT_TOGGLE: Icon = Icon {
+    name: "sidebar-left-toggle",
+    view: 16.0,
+    body: r#"<rect x="2" y="2.75" width="12" height="10.5" rx="2.6" stroke="currentColor" stroke-width="1.35"/><path d="M5.6 2.9V13.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>"#,
+};
+
+const SIDEBAR_LEFT_TOGGLE_OPEN: Icon = Icon {
+    name: "sidebar-left-toggle-open",
+    view: 16.0,
+    body: r#"<rect x="2" y="2.75" width="12" height="10.5" rx="2.6" stroke="currentColor" stroke-width="1.35"/><path d="M5.6 4.7V11.3" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>"#,
+};
+
     if handoff {
         let icon_fade: rune::Anim = if opencode_ui::style::settled_software() {
             INSTANT
@@ -190,10 +202,10 @@ pub(crate) fn toggle_button(s: &App, p: &Pal, open: bool, handoff: bool) -> El {
             .size(16.0, 16.0)
             .opacity(if open { 0.0 } else { 1.0 })
             .opacity_motion(icon_fade)
-            .child(icon(&ic::LAYOUT_LEFT, 16.0).color(p.icon_muted).mirror_in_rtl())
+            .child(icon(&SIDEBAR_LEFT_TOGGLE, 16.0).color(p.icon_muted).mirror_in_rtl())
             .children(unread.then(|| badge(16.0 - ring / 2.0 - 1.0, -ring / 2.0 + 1.0, opencode_ui::style::composer_fill(p))));
         b.child(
-            icon(&ic::LAYOUT_LEFT_FULL, 16.0)
+            icon(&SIDEBAR_LEFT_TOGGLE_OPEN, 16.0)
                 .color(p.icon_muted)
                 .mirror_in_rtl()
                 .absolute(6.0, 6.0)
@@ -203,7 +215,7 @@ pub(crate) fn toggle_button(s: &App, p: &Pal, open: bool, handoff: bool) -> El {
         .child(outline)
     } else {
         b.child(
-            icon(if open { &ic::LAYOUT_LEFT_FULL } else { &ic::LAYOUT_LEFT }, 16.0)
+            icon(if open { &SIDEBAR_LEFT_TOGGLE_OPEN } else { &SIDEBAR_LEFT_TOGGLE }, 16.0)
                 .color(p.icon_muted)
                 .mirror_in_rtl()
                 .absolute(6.0, 6.0),
@@ -217,6 +229,16 @@ pub(crate) fn toggle_button(s: &App, p: &Pal, open: bool, handoff: bool) -> El {
     }
 }
 
+/// The web shell keeps the toggle just inside the main panel's upper-left corner; Desktop keeps
+/// it in the sidebar header beside the native traffic lights.
+fn sidebar_toggle_at(open: bool, w: f32) -> (f32, f32) {
+    if cfg!(target_arch = "wasm32") && open {
+        (w + 8.0, 18.0)
+    } else {
+        chrome().toggle_at(open, w)
+    }
+}
+
 /// One toggle that reads as the header's and the collapsed one: it rides the sidebar's edge
 /// to the collapsed spot past the traffic lights while its glyph turns (`sidebar-toggle.tsx`).
 pub(crate) fn sidebar_toggle(s: &App, p: &Pal, open: bool, w: f32) -> El {
@@ -224,18 +246,18 @@ pub(crate) fn sidebar_toggle(s: &App, p: &Pal, open: bool, w: f32) -> El {
     let mut toggle = if docked_flight(s) {
         // Keep the layout anchor fixed across reversals. The offset and aside width
         // start together; never spring the change of coordinate system itself.
-        let (x, y) = chrome().toggle_at(false, w);
+        let (x, y) = sidebar_toggle_at(false, w);
         let lv = s.kernel.slots.untracked(&SIDEBAR_LIVE);
         toggle_button(s, p, open, true).absolute(x, y).frame_motion(INSTANT)
             .live_offset(lv.toggle_offset.smooth(SIDEBAR_SPRING))
     } else if open && let Resize::Dragging(from) = drag {
-        let (x, y) = chrome().toggle_at(open, from);
+        let (x, y) = sidebar_toggle_at(open, from);
         let dx = sidebar_direction().apply(w - from);
         let lv = s.kernel.slots.untracked(&SIDEBAR_LIVE);
         lv.toggle_offset.snap([dx, 0.0]);
         toggle_button(s, p, open, true).absolute(x, y).live_offset(&lv.toggle_offset).motion(SIDEBAR_SPRING)
     } else {
-        let (x, y) = chrome().toggle_at(open, w);
+        let (x, y) = sidebar_toggle_at(open, w);
         let motion = if s.switching_layout() { GLIDE.into() } else { INSTANT };
         toggle_button(s, p, open, true).absolute(x, y).frame_motion(motion)
     };

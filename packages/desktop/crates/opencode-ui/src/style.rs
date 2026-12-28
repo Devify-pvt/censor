@@ -654,33 +654,30 @@ pub fn activity_ring(p: &Pal) -> El {
     activity_ring_sized(p, 14.0)
 }
 
-/// The loader's full ring, in the arc's ink at 0.2.
-static RING: Icon = Icon {
-    name: "censor-loader-ring",
+/// 10-dot circular loading spinner with a smooth fading trail (clockwise from 12 o'clock).
+static DOTS_SPINNER: Icon = Icon {
+    name: "censor-loader-dots",
     view: 16.0,
-    body: r#"<circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2" fill="none"/>"#,
+    body: r#"<circle cx="8" cy="2.6" r="1.05" fill="currentColor" opacity="1"/><circle cx="11.17" cy="3.63" r="1.05" fill="currentColor" opacity="0.86"/><circle cx="13.14" cy="6.33" r="1.05" fill="currentColor" opacity="0.72"/><circle cx="13.14" cy="9.67" r="1.05" fill="currentColor" opacity="0.58"/><circle cx="11.17" cy="12.37" r="1.05" fill="currentColor" opacity="0.45"/><circle cx="8" cy="13.4" r="1.05" fill="currentColor" opacity="0.34"/><circle cx="4.83" cy="12.37" r="1.05" fill="currentColor" opacity="0.25"/><circle cx="2.86" cy="9.67" r="1.05" fill="currentColor" opacity="0.19"/><circle cx="2.86" cy="6.33" r="1.05" fill="currentColor" opacity="0.15"/><circle cx="4.83" cy="3.63" r="1.05" fill="currentColor" opacity="0.12"/>"#,
 };
 
-/// A third of the ring, from 12 o'clock clockwise, round caps.
-static ARC: Icon = Icon {
-    name: "censor-loader-arc",
-    view: 16.0,
-    body: r#"<path d="M8 2A6 6 0 0 1 13.258 10.89" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>"#,
-};
-
-/// The circular loading glyph: a faint full ring with an arc turning around it once every
-/// 900 ms (or holding still when `spinning` is false, for settled software tiers).
+/// The 10-dot circular loading spinner: spins once every 900 ms (or holds still when
+/// `spinning` is false, for settled software tiers).
 fn ring(size: f32, color: Color, spinning: bool, fps: f32) -> El {
-    let mut arc = icon(&ARC, size).absolute(0.0, 0.0).color(color).key("ring-arc");
+    let mut dots = icon(&DOTS_SPINNER, size).absolute(0.0, 0.0).color(color).key("ring-dots");
     if spinning {
-        arc = arc.looping(rune::LoopSpec::rotation(0.9).fps(fps));
+        dots = dots.looping(rune::LoopSpec::rotation(0.9).fps(fps));
     }
     el().role("progressbar")
         .label(rune::labels::label(rune::Label::Loading))
         .size(size, size)
         .key("ring")
-        .child(icon(&RING, size).absolute(0.0, 0.0).color(color).opacity(0.2).key("ring-track"))
-        .child(arc)
+        .child(dots)
+}
+
+/// Public 10-dot spinner at `size` in `color` for UI loaders across the app.
+pub fn dot_loader(size: f32, color: Color) -> El {
+    ring(size, color, true, if settled_software() { 8.0 } else { 30.0 })
 }
 
 fn static_ring(size: f32, color: Color) -> El {

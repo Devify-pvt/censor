@@ -40,10 +40,10 @@ const SESSION_FIT_W: f32 = 450.0;
 /// dragged, wider while a panel shows split diffs.
 const REVIEW_FIT_W: f32 = 480.0;
 const REVIEW_FIT_SPLIT_W: f32 = 800.0;
-/// The row's inline insets (`px-[var(--shell-inline-inset,8px)]`) and the gap between its panes.
-/// Keep a visible gap between the central and right panels so the background theme shows through.
+/// The row's inline insets and the shared workspace's outer right margin (reserved inside
+/// the side slot so the right card pins to the window edge without pushing the row off-screen).
 const ROW_INSET: f32 = 0.0;
-const ROW_GAP: f32 = 8.0;
+const ROW_GAP: f32 = 0.0;
 
 /// Explicit state machine tracking whether a divider drag promotes a compact (tape) panel to Full.
 ///
@@ -249,10 +249,15 @@ pub fn clamp_session_width(width: f32, available: f32, split: bool, resized: boo
     width.max(min_w).min(max_w)
 }
 
-/// Outer `side-region` slot width (`w + ROW_GAP` when open with positive width, else `0.0`).
+/// The centre panel's right/bottom margin in the desktop shell (`mr-8` / `mb-8`): the side
+/// card overlays the centre panel at exactly its size and position, so its end inset, its
+/// slot's extra margin, and its bottom inset all match this.
+pub const CENTER_EDGE: f32 = 8.0;
+
+/// Outer `side-region` slot width: the side pane plus the centre panel's matching end margin.
 #[inline]
 pub fn side_slot_width(w: f32) -> f32 {
-    if w.is_finite() && w > 0.0 { w + ROW_GAP } else { 0.0 }
+    if w.is_finite() && w > 0.0 { w + CENTER_EDGE } else { 0.0 }
 }
 
 /// The session row's width less the gap between its panes (`available` in `screen-layout.ts`),
@@ -309,12 +314,6 @@ pub fn quantize_drag_w(
 }
 
 /// The width the routed session stores for its chat panel, and whether the user dragged it.
-fn stored_session_width(host: &dyn PanelsHost) -> (f32, bool) {
-    let stored = live_or_stored(host, host.side().chat_resize.dragging(), DragAxis::Chat, |st| st.session_width)
-        .or(host.side().default_session_width);
-    (stored.unwrap_or(SESSION_DEFAULT_W), stored.is_some())
-}
-
 /// Whether a side panel asks for the wider minimum (`region.wide`): any of them, shown or not,
 /// as the review does while its diffs are split.
 pub fn side_wide(host: &dyn PanelsHost) -> bool {
@@ -323,22 +322,16 @@ pub fn side_wide(host: &dyn PanelsHost) -> bool {
 
 /// The chat panel's width beside an open side region (`resizedWidth`).
 pub fn chat_width(host: &dyn PanelsHost, zoomed_w: f32) -> f32 {
-    let avail = session_row_available(host, zoomed_w);
-    if active_compact_in_pane(host, SessionPane::Side).is_some() {
-        let min_total = SESSION_MIN_W + COMPACT_SIDE_W;
-        if avail < min_total {
-            return avail * (SESSION_MIN_W / min_total);
-        }
-        return (avail - COMPACT_SIDE_W).max(SESSION_MIN_W).min(avail);
-    }
-    let (width, resized) = stored_session_width(host);
-    clamp_session_width(width, avail, side_wide(host), resized)
+    // The centre chat keeps the full row width in both side-panel states; the side panel
+    // overlays it at the same full size instead of squeezing it narrower.
+    session_row_available(host, zoomed_w)
 }
 
-/// The side region's open width: what the chat panel leaves of the row.
+/// The side region's open width: exactly the centre panel's own width, so the open card
+/// overlays it at the same size (the centre panel's right margin comes off the row).
 pub fn side_width(host: &dyn PanelsHost, zoomed_w: f32) -> f32 {
     let avail = session_row_available(host, zoomed_w);
-    (avail - chat_width(host, zoomed_w)).max(0.0)
+    (avail - CENTER_EDGE).max(0.0)
 }
 
 /// The widest a drag takes the chat panel (`panel.max`).

@@ -270,18 +270,21 @@ pub fn view(s: &App, p: &Pal) -> El {
     // `s.home_shown()` retains the single tracked `s.route` read outside `rune::memo` so
     // `sidebar-list` stays subscribed to `Route::Session` selection changes.
     let auto_active = *rune::Tracked::untracked(&s.route) == Route::Automations && !s.settings_open();
+    let plugins_active = *rune::Tracked::untracked(&s.route) == Route::Plugins && !s.settings_open();
     let home_active = s.home_shown();
     let actions_ver = (
         (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
         opencode_i18n::locale().id(),
         home_active,
         auto_active,
+        plugins_active,
     );
     let actions = rune::memo("nav-sessions-actions", actions_ver, || {
         // New session stays lit, as its row in the list does while it is the open one.
         let new_btn = action_btn(p, "nav-new", &ic::EDIT, t!("command.session.new"), true);
         let home = action_btn(p, "nav-home", &crate::view::sidebar::pinned_area::SESSIONS_STACK, t!("home.title"), home_active);
         let automations = action_btn(p, "nav-automations", &crate::automations::CLOCK, t!("automations.title"), auto_active);
+        let plugins = action_btn(p, "nav-plugins", &ic::EXTENSIONS, "Plugins", plugins_active);
         // Search is the titlebar's now, so the sidebar doesn't repeat it.
         col()
             .w_full()
@@ -294,6 +297,12 @@ pub fn view(s: &App, p: &Pal) -> El {
                 s.toggle_home(tx);
             }))
             .child(automations.on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx)))
+            .child(plugins.on_press(|s: &mut App, tx: &mut Tx| {
+                s.close_settings();
+                crate::start_location::cancel_pending_new_session(s);
+                *s.route = Route::Plugins;
+                tx.instant();
+            }))
     });
 
     let shelf_idx = settings.running_tray().then_some(list_view.shelf_idx).flatten();
@@ -529,6 +538,7 @@ fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'s
         .gap(8.0)
         .center_y()
         .radius(6.0)
+        .border(1.0, if pressed { p.border_muted } else { Color::TRANSPARENT })
         .focus_inset(p)
         .hover_group_focus()
         .fill(if pressed { p.pressed } else { Color::TRANSPARENT })

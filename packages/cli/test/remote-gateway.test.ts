@@ -265,6 +265,44 @@ describe("remote gateway", () => {
     await Effect.runPromise(Fiber.interrupt(fiber))
   })
 
+  test("unavailable local service yields 502, not a hang", async () => {
+    validToken = true
+    deviceRevoked = false
+    const dead = await Effect.runPromise(
+      startRemoteGateway({
+        target: "127.0.0.1:1",
+        password: LOCAL_PASSWORD,
+        device: DEVICE,
+        functionsUrl: "http://127.0.0.1:" + firebasePort,
+      }),
+    )
+    const res = await fetch("http://127.0.0.1:" + dead.port + "/api/info", {
+      headers: { authorization: basic("opencode", TOKEN) },
+      signal: AbortSignal.timeout(5000),
+    })
+    expect(res.status).toBe(502)
+    await dead.close()
+  })
+
+  test("unreachable Firebase fails closed", async () => {
+    validToken = true
+    deviceRevoked = false
+    const offline = await Effect.runPromise(
+      startRemoteGateway({
+        target: "127.0.0.1:" + localPort,
+        password: LOCAL_PASSWORD,
+        device: DEVICE,
+        functionsUrl: "http://127.0.0.1:1",
+      }),
+    )
+    const res = await fetch("http://127.0.0.1:" + offline.port + "/api/info", {
+      headers: { authorization: basic("opencode", TOKEN) },
+      signal: AbortSignal.timeout(15000),
+    })
+    expect(res.status).toBe(401)
+    await offline.close()
+  })
+
   test("invalid target fails cleanly and gateway close stops accepting connections", async () => {
     const invalid = await Effect.runPromise(
       Effect.flip(startRemoteGateway({ target: "not-a-target", password: LOCAL_PASSWORD, device: DEVICE })),

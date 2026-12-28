@@ -12,7 +12,6 @@ use opencode_i18n::t;
 use rune::{Cursor, El, Icon, Link, LinkPaint, TextStyle, Tx, col, el, icon, row, text};
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
-use opencode_ui::virtual_key::{format_u64, with_stack_key_parts};
 
 pub use self::notices::{NoticesState, close as close_notices, dialog as notices_dialog};
 use crate::host::SettingsHost;
@@ -126,7 +125,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
     build_about_page::<H>(s, p, info.other_contributors, version_button, site, notices)
 }
 
-fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, version_button: El, site: El, notices: El) -> El {
+fn build_about_page<H: SettingsHost + 'static>(_s: &H, p: &Pal, others: u32, version_button: El, site: El, notices: El) -> El {
     let line = |key: &str, words: &str, faint: bool| {
         text(words.to_owned())
             .key(key.to_owned())
@@ -141,14 +140,12 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     let mut writer_links: Vec<(String, String)> = WRITERS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
     writer_links.push((others_label, "https://github.com/anomalyco/opencode/graphs/contributors".to_owned()));
     let illustrator_links: Vec<(String, String)> = ILLUSTRATORS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
-    let ink = p.muted;
-    let (stem, weak) = (ink.alpha(ink.a * 0.2), ink.alpha(ink.a * 0.2 * 0.3));
-    let wordmark = wordmark(&s.settings_pages().wordmark.letters, 178.0 / 234.0, stem, weak).key("settings-about-wordmark");
+    let wordmark = censor_wordmark().key("settings-about-wordmark");
     let clipped = |key: &str, glyph: rune::IconSource, w: f32, h: f32| el().key(key.to_owned()).size(w, h).clip_soft(0.0).child(icon(glyph, w));
     #[cfg(not(target_arch = "wasm32"))]
     let brush = Some(clipped("settings-about-anomaly-brush", (&BRUSH).into(), 126.72, 48.384));
     #[cfg(target_arch = "wasm32")]
-    let brush = brush_web::icon_for(s.waker()).map(|ic| clipped("settings-about-anomaly-brush", ic.into(), 126.72, 48.384));
+    let brush = brush_web::icon_for(_s.waker()).map(|ic| clipped("settings-about-anomaly-brush", ic.into(), 126.72, 48.384));
     let content = col()
         .key("settings-about-content")
         .w_full()
@@ -207,17 +204,6 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
 const TARGET: [u8; 8] = [0, 1, 2, 3, 4, 0, 5, 2];
 /// The letters a scramble draws from: o, p, e, n, c, d.
 const CHOICES: u8 = 6;
-/// Each letter's rects in its 24 by 42 cell (`settings-about-letter-*`), `true` for its shadow.
-type LetterRect = (u8, u8, u8, u8, bool);
-
-const LETTERS: [&[LetterRect]; 6] = [
-    &[(0, 6, 24, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 30, false), (18, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 12, false), (6, 18, 12, 6, false), (6, 30, 18, 6, false), (6, 24, 18, 6, true)],
-    &[(0, 6, 18, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 24, false), (6, 18, 12, 18, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 18, false), (0, 30, 24, 6, false), (6, 18, 18, 12, true)],
-    &[(0, 6, 18, 6, false), (18, 0, 6, 36, false), (0, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-];
 /// A scramble's step (`tick * 75` ms).
 const TICK: f64 = 0.075;
 
@@ -529,37 +515,29 @@ mod brush_web {
     }
 }
 
-/// The wordmark spelling `letters`, `k` points a unit of its 234 by 42 grid, each letter 30 on.
-/// Matches `.settings-about-wordmark { width: 178px; height: 32px; }` (avoiding `42 * 178/234 = 31.95`
-/// flooring by 1 px at 1.5x scale).
-fn wordmark(letters: &[u8; 8], k: f32, stem: rune::Color, weak: rune::Color) -> El {
-    let mut logo = el().size((234.0 * k).round(), (42.0 * k).round()).dir(rune::Direction::Ltr).pixel_snap(false);
-    let (mut ib, mut xb, mut yb, mut wb, mut hb) =
-        ([0u8; 20], [0u8; 20], [0u8; 20], [0u8; 20], [0u8; 20]);
-    for (i, &letter) in letters.iter().enumerate() {
-        let idx = format_u64(i as u64, &mut ib);
-        for &(x, y, w, h, shadow) in LETTERS[usize::from(letter) % LETTERS.len()] {
-            logo = logo.child(
-                with_stack_key_parts(
-                    &[
-                        "l",
-                        idx,
-                        "-",
-                        format_u64(u64::from(x), &mut xb),
-                        "-",
-                        format_u64(u64::from(y), &mut yb),
-                        "-",
-                        format_u64(u64::from(w), &mut wb),
-                        "-",
-                        format_u64(u64::from(h), &mut hb),
-                    ],
-                    |key| el().key(key),
-                )
-                .absolute((f32::from(x) + i as f32 * 30.0) * k, f32::from(y) * k)
-                .size(f32::from(w) * k, f32::from(h) * k)
-                .fill(if shadow { weak } else { stem }),
-            );
-        }
-    }
-    logo
+/// The Censor mark and wordmark on Settings › About.
+fn censor_wordmark() -> El {
+    static MARK: std::sync::OnceLock<rune::Image> = std::sync::OnceLock::new();
+    let image = MARK.get_or_init(|| {
+        let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
+        let bytes: &'static [u8] = include_bytes!("../../../../apps/desktop/assets/censor-mark.png");
+        let owned: std::sync::Arc<[u8]> = std::sync::Arc::from(bytes);
+        let image = cache.load(owned);
+        let _ = image.wait();
+        image
+    });
+    row()
+        .items_center()
+        .gap(12.0)
+        .dir(rune::Direction::Ltr)
+        .unmirrored()
+        .child(
+            el()
+                .size(44.0, 44.0)
+                .pixels_fit(image.pixels(), rune::SurfaceFit::Fit)
+                .dir(rune::Direction::Ltr)
+                .unmirrored()
+                .a11y_hidden(),
+        )
+        .child(text("Censor").font(TextStyle::new(32.0, 620.0).lh(38.0)).color(rune::Color::srgb_u8(0xEE, 0xEE, 0xEE)))
 }

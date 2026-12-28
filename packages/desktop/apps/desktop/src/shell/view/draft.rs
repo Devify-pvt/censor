@@ -103,9 +103,9 @@ fn system_user_name() -> String {
     }
 }
 
-/// The Censor mark over the new-session greeting, the same logo the titlebar's app menu shows.
+/// The polished chrome mascot above the new-session composer.
 fn logo() -> El {
-    super::brand::mark(56.0)
+    super::brand::welcome_mark(56.0)
 }
 
 fn greeting(p: &Pal) -> El {

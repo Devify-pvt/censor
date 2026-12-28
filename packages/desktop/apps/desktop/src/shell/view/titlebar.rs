@@ -26,6 +26,7 @@ const LIGHTS_W: f32 = 74.0;
 pub(crate) const NAV_SEARCH: &str = "shell-nav-search";
 pub(crate) const NAV_NEW: &str = "shell-nav-new";
 pub(crate) const NAV_AUTOMATIONS: &str = "shell-nav-automations";
+pub(crate) const NAV_PLUGINS: &str = "shell-nav-plugins";
 
 /// Memoized narrow titlebar tabs trigger while the tabs drawer is closed, keyed on active tab
 /// identity/title/status/avatar, Home state, visible tab count, palette, readability, scale, touch, and locale.

@@ -37,16 +37,15 @@ function buildScript(): string {
 
 function removeLegacyTask(): Effect.Effect<void> {
   return Effect.gen(function* () {
-    const removed = yield* Effect.tryPromise({
-      try: () =>
+    const removed = yield* Effect.promise(
+      () =>
         new Promise<{ code: number; stderr: string }>((resolve) => {
           execFile("schtasks", ["/Delete", "/TN", LEGACY_TASK_NAME, "/F"], { windowsHide: true, timeout: 15_000 }, (error, _stdout, stderr) => {
             const code = typeof (error as any)?.code === "number" ? (error as any).code : error ? 1 : 0
             resolve({ code, stderr: String(stderr ?? "") })
           })
-        }),
-      catch: () => ({ code: 1, stderr: "" }),
-    })
+        }).catch(() => ({ code: 1, stderr: "" })),
+    )
     if (removed.code !== 0 && !/cannot find the task|does not exist|cannot find the file specified/i.test(removed.stderr)) {
       yield* Effect.logWarning("Could not remove legacy Censor scheduled task")
     }

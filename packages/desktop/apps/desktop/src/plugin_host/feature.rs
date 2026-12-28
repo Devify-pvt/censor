@@ -177,6 +177,21 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.schedule(crate::tick::stage::REACT_SHELL, "plugin_host.pill_attention", |s, _, tx| {
             ui::titlebar_pill::poll(s, tx)
         });
+        // The Plugins page is the Marketplace plugin's dialog, so make sure it is awake whenever
+        // that route is active, however it was opened (sidebar, command, or restored tab).
+        builder.schedule(crate::tick::stage::REACT_SHELL, "plugin_host.plugins_page", |s, _, tx| {
+            if *rune::Tracked::untracked(&s.route) != crate::Route::Plugins || s.settings_open() {
+                return false;
+            }
+            if s.plugins.running().any(|(_, p)| p.half.id.as_ref() == "marketplace") {
+                return false;
+            }
+            let woke = crate::plugin_host::ensure_plugin_running(s, "marketplace");
+            if woke {
+                tx.instant();
+            }
+            woke
+        });
         builder.register_slot(&ui::dnd::DRAG);
         builder.register_slot(&ui::split_pane::SPLIT_PANE);
         builder.register_slot(&services::ui::LAYOUT_SCROLL);

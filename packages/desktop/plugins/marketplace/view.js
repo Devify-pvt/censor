@@ -16,7 +16,7 @@ const ENTRY = Object.freeze({ w: "full", gap: 10, px: 10, py: 6, radius: 6, alig
 const RULE = Object.freeze({ w: "full", h: 0.5, fill: "border-weak" });
 const EMPTY = Object.freeze({ w: "full", gap: 6, px: 16, py: 24 });
 const ROW = Object.freeze({ w: "full", gap: 4, px: 16, py: 10 });
-const CARD = Object.freeze({ w: "full", gap: 6, px: 12, py: 10, radius: 8, fill: "surface-1" });
+const CARD = Object.freeze({ w: "full", gap: 6, px: 12, py: 10, radius: 12, fill: "surface-1" });
 
 const TONE = Object.freeze({
     Active: "success",
@@ -49,19 +49,21 @@ view.render = (env) => {
     const s = env.state;
     const installedTab = { id: "installed", label: env.I18n.T("tab.installed") };
     if (s.installed.status === "ready") installedTab.badge = String(s.installed.items.length);
-    const tabs = ui.row({ gap: 4, shrink: true, minW: 0 }, [
-        ui.button({ key: "tab-marketplace", text: env.I18n.T("tab.marketplace"), variant: s.tab === "marketplace" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("marketplace") }),
-        ui.button({ key: "tab-installed", text: env.I18n.T("tab.installed"), variant: s.tab === "installed" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("installed") }),
-        ui.button({ key: "tab-publishers", text: env.I18n.T("tab.publishers"), variant: s.tab === "publishers" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("publishers") }),
+    const tabs = ui.row({ gap: 4, p: 3, radius: 999, fill: "surface-1", shrink: true, minW: 0 }, [
+        ui.button({ key: "tab-marketplace", text: env.I18n.T("tab.marketplace"), variant: s.tab === "marketplace" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("marketplace") }),
+        ui.button({ key: "tab-installed", text: env.I18n.T("tab.installed"), variant: s.tab === "installed" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("installed") }),
+        ui.button({ key: "tab-publishers", text: env.I18n.T("tab.publishers"), variant: s.tab === "publishers" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("publishers") }),
     ]);
-    const search = ui.field({
-        key: "marketplace-search",
-        editor: env.search,
-        placeholder: env.I18n.T("marketplace.search"),
-        label: env.I18n.T("marketplace.search"),
-        size: "large",
-        grow: 1,
-    });
+    const search = ui.box({ grow: 1, shrink: true, minW: 0, radius: 12, clip: true }, [
+        ui.field({
+            key: "marketplace-search",
+            editor: env.search,
+            placeholder: env.I18n.T("marketplace.search"),
+            label: env.I18n.T("marketplace.search"),
+            size: "large",
+            grow: 1,
+        }),
+    ]);
     const clear = s.query
         ? ui.button({ text: env.I18n.T("action.clear"), variant: "ghost-muted", size: "small", onPress: () => env.clearSearch() })
         : null;
@@ -213,6 +215,7 @@ function marketplace(env) {
             text: env.I18n.T("marketplace.all"),
             variant: s.category === null ? "neutral" : "ghost-muted",
             size: "small",
+            radius: 999,
             onPress: () => env.setCategory(null),
         }),
         ...s.catalog.categories.map((category, i) =>
@@ -221,6 +224,7 @@ function marketplace(env) {
                 text: String(category.name),
                 variant: s.category === category.id ? "neutral" : "ghost-muted",
                 size: "small",
+                radius: 999,
                 onPress: () => env.setCategory(category.id),
             }),
         ),
@@ -278,19 +282,22 @@ function logo(item) {
           ? item.logo
           : "";
     if (src) {
-        return ui.box({ w: 36, h: 36, center: true, radius: 8, fill: "surface-1", clip: true }, [
-            ui.image({ src, w: 36, h: 36, fit: "contain" }, ui.icon(PLUGIN_ICONS[item.id] || "plugins", { size: 18, color: "icon-weak" })),
+        return ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "surface-1", clip: true }, [
+            ui.image({ src, w: 28, h: 28, fit: "contain" }, ui.icon(PLUGIN_ICONS[item.id] || "plugins", { size: 18, color: "icon-weak" })),
         ]);
     }
     const name = PLUGIN_ICONS[item.id] || "plugins";
-    return ui.box({ w: 36, h: 36, center: true, radius: 8, fill: "surface-1" }, [
+    return ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "surface-1" }, [
         ui.icon(name, { size: 18, color: "icon-weak" }),
     ]);
 }
 
 function catalogRow(env, item, i) {
     const isInstalled = Boolean(env.installedOf && env.installedOf(item.id));
-    const linked = env.state && env.state.account && env.state.account.linkedPlugin === item.name;
+    const linked =
+        item.id === "github"
+            ? Boolean(env.state && env.state.github && env.state.github.status === "connected")
+            : env.state && env.state.account && env.state.account.linkedPlugin === item.name;
     const right = item.bundled
         ? ui.text(String(item.version || ""), FAINT)
         : item.linkable
@@ -308,7 +315,7 @@ function catalogRow(env, item, i) {
             gap: 12,
             px: 12,
             py: 10,
-            radius: 8,
+            radius: 12,
             align: "center",
             role: "button",
             label: String(item.name),
@@ -376,6 +383,7 @@ function details(env, entry) {
 }
 
 function catalogDetails(env, item) {
+    if (String(item.id) === "github") return githubDetails(env, item);
     const publisher = item.publisher || {};
     const publisherName = String(publisher.name || item.publisherName || publisher.id || item.publisher || "Censor");
     const scopes = Array.isArray(item.linkScopes) ? item.linkScopes : [];
@@ -445,6 +453,502 @@ function catalogDetails(env, item) {
                 linkErr ? ui.text(String(linkErr), { ...FAINT, color: "status-danger" }) : null,
             ])
             : ui.text(env.I18n.T("marketplace.bundled.hint"), MUTED),
+    ]);
+}
+
+const SUCCESS = Object.freeze({ ...FAINT, color: "status-success" });
+const DANGER = Object.freeze({ ...FAINT, color: "status-danger" });
+const FIELD = Object.freeze({ size: "small", grow: 1 });
+
+function githubDetails(env, item) {
+    const g = env.state.github;
+    const publisher = item.publisher || {};
+    const publisherName = String(publisher.name || item.publisherName || publisher.id || env.I18n.T("github.publisher"));
+    const scopes = Array.isArray(item.linkScopes) ? item.linkScopes : [];
+    const rows = [
+        ui.row({ w: "full", gap: 8, align: "center", shrink: true }, [
+            ui.button({
+                key: "github-back",
+                text: env.I18n.T("action.back"),
+                variant: "ghost-muted",
+                size: "small",
+                onPress: () => env.clearDetails(),
+            }),
+            ui.text(String(item.name || "GitHub"), TITLE),
+            ui.badge({ text: env.I18n.T("marketplace.integration"), variant: "accent" }),
+            g.status === "connected" ? ui.badge({ text: env.I18n.T("github.connected"), variant: "success" }) : null,
+        ]),
+        ui.text(String(item.description || env.I18n.T("github.description")), BODY),
+        ui.text(`${env.I18n.T("marketplace.publisher")}: ${publisherName}`, MUTED),
+    ];
+    if (g.status === "checking") {
+        rows.push(loading());
+        return ui.col({ w: "full", gap: 10, px: 16, py: 12 }, rows);
+    }
+    if (g.status !== "connected") {
+        rows.push(githubDisconnected(env));
+    } else {
+        rows.push(githubConnected(env));
+    }
+    if (scopes.length > 0) {
+        rows.push(
+            ui.col({ w: "full", gap: 4 }, [
+                ui.text(env.I18n.T("marketplace.scopes"), TITLE),
+                ...scopes.map((s, i) =>
+                    ui.col({ key: `github-scope-${i}`, w: "full", gap: 2 }, [
+                        ui.text(String(s.title || ""), BODY),
+                        ui.text(String(s.detail || ""), MUTED),
+                    ]),
+                ),
+            ]),
+        );
+    }
+    return ui.col({ w: "full", gap: 10, px: 16, py: 12 }, rows);
+}
+
+function githubDisconnected(env) {
+    const g = env.state.github;
+    const connecting = g.oauth.status === "connecting";
+    const oauthError = g.oauth.error || g.error;
+    return ui.col({ ...CARD, key: "github-disconnected", gap: 8 }, [
+        ui.text(env.I18n.T("github.connect.title"), TITLE),
+        ui.text(env.I18n.T("github.connect.hint"), MUTED),
+        ui.row({ w: "full", gap: 8, align: "center" }, [
+            ui.button({
+                key: "github-connect",
+                text: connecting ? env.I18n.T("github.connecting") : env.I18n.T("github.connect"),
+                variant: "neutral",
+                size: "small",
+                disabled: connecting,
+                onPress: () => env.connectGithub(),
+            }),
+            connecting
+                ? ui.button({
+                      key: "github-connect-cancel",
+                      text: env.I18n.T("action.cancel"),
+                      variant: "ghost-muted",
+                      size: "small",
+                      onPress: () => env.cancelGithubConnect(),
+                  })
+                : null,
+            connecting ? ui.loader({ size: 12 }) : null,
+        ]),
+        connecting ? ui.text(env.I18n.T("github.waiting"), MUTED) : null,
+        oauthError ? ui.text(String(oauthError), DANGER) : null,
+    ]);
+}
+
+function githubConnected(env) {
+    const g = env.state.github;
+    const selected = g.selected;
+    const rows = [
+        ui.col({ ...CARD, key: "github-account", gap: 8 }, [
+            ui.row({ w: "full", gap: 8, align: "center" }, [
+                ui.text(
+                    g.login ? env.I18n.T("github.account", { login: `@${g.login}` }) : env.I18n.T("github.account.connected"),
+                    TITLE,
+                ),
+                ui.spacer({ grow: 1 }),
+                ui.button({
+                    key: "github-refresh",
+                    text: env.I18n.T("action.refresh"),
+                    variant: "ghost-muted",
+                    size: "small",
+                    disabled: g.repos.status === "loading",
+                    onPress: () => env.refreshGithubRepos(),
+                }),
+                ui.button({
+                    key: "github-disconnect",
+                    text: env.I18n.T("github.disconnect"),
+                    variant: "ghost-muted",
+                    size: "small",
+                    onPress: () => env.disconnectGithub(),
+                }),
+            ]),
+            g.error ? ui.text(String(g.error), DANGER) : null,
+        ]),
+    ];
+    if (g.action.status === "running") {
+        rows.push(ui.row({ w: "full", gap: 6, align: "center" }, [ui.loader({ size: 12 }), ui.text(env.I18n.T("action.working"), FAINT)]));
+    } else if (g.action.status === "failed" && g.action.error) {
+        rows.push(ui.text(String(g.action.error), DANGER));
+    } else if (g.lastAction) {
+        rows.push(ui.text(String(g.lastAction), SUCCESS));
+    }
+    if (selected) {
+        rows.push(githubRepo(env, selected));
+        return ui.col({ w: "full", gap: 10, shrink: true, minW: 0 }, rows);
+    }
+    const query = String(g.repoQuery || "").trim().toLowerCase();
+    const repos = g.repos.items || [];
+    const filtered = query
+        ? repos.filter((repo) => {
+              const haystack = `${repo.full_name || ""} ${repo.description || ""} ${repo.language || ""} ${repo.private ? "private" : ""}`;
+              return haystack.toLowerCase().includes(query);
+          })
+        : repos;
+    rows.push(
+        ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [
+            ui.field({
+                key: "github-repo-search",
+                editor: env.githubSearch,
+                placeholder: env.I18n.T("github.repos.search"),
+                label: env.I18n.T("github.repos.search"),
+                ...FIELD,
+            }),
+            ui.text(env.I18n.T("github.repos.count", { count: String(filtered.length) }), FAINT),
+        ]),
+    );
+    if (g.repos.status === "idle" || g.repos.status === "loading") {
+        rows.push(loading());
+    } else if (g.repos.status === "failed") {
+        rows.push(failed(env, g.repos.error, () => env.refreshGithubRepos()));
+    } else if (repos.length === 0) {
+        rows.push(
+            ui.col(EMPTY, [
+                ui.text(env.I18n.T("github.repos.empty"), TITLE),
+                ui.text(env.I18n.T("github.repos.empty.hint"), MUTED),
+            ]),
+        );
+    } else if (filtered.length === 0) {
+        rows.push(
+            ui.col(EMPTY, [
+                ui.text(env.I18n.T("github.repos.noMatch"), TITLE),
+                ui.text(env.I18n.T("github.repos.noMatch.hint"), MUTED),
+            ]),
+        );
+    } else {
+        rows.push(
+            ui.col(
+                { w: "full", gap: 6, shrink: true, minW: 0 },
+                filtered.slice(0, 100).map((repo, i) => githubRepoRow(env, repo, i)),
+            ),
+        );
+    }
+    return ui.col({ w: "full", gap: 10, shrink: true, minW: 0 }, rows);
+}
+
+function githubRepoRow(env, repo, i) {
+    const meta = [
+        repo.private ? env.I18n.T("github.private") : env.I18n.T("github.public"),
+        repo.language || "",
+        repo.updated_at ? String(repo.updated_at).slice(0, 10) : "",
+    ]
+        .filter(Boolean)
+        .join(" · ");
+    return ui.col(
+        {
+            key: `github-repo-${i}`,
+            w: "full",
+            gap: 3,
+            px: 12,
+            py: 8,
+            radius: 8,
+            fill: "surface-1",
+            role: "button",
+            label: String(repo.full_name || ""),
+            onPress: () => env.openGithubRepo(repo, "issues"),
+        },
+        [
+            ui.row({ w: "full", gap: 8, align: "center" }, [
+                ui.text(String(repo.full_name || repo.name || ""), TITLE),
+                repo.private ? ui.badge({ text: env.I18n.T("github.private"), variant: "subtle" }) : null,
+                ui.spacer({ grow: 1 }),
+                ui.text(meta, FAINT),
+            ]),
+            repo.description ? ui.text(String(repo.description), { ...MUTED, wrap: true }) : null,
+        ],
+    );
+}
+
+function githubRepo(env, selected) {
+    const g = env.state.github;
+    const tabs = [
+        ["branches", env.I18n.T("github.tab.branches")],
+        ["issues", env.I18n.T("github.tab.issues")],
+        ["pulls", env.I18n.T("github.tab.pulls")],
+        ["workflows", env.I18n.T("github.tab.workflows")],
+    ];
+    const rows = [
+        ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [
+            ui.button({
+                key: "github-repos-back",
+                text: env.I18n.T("github.repos.back"),
+                variant: "ghost-muted",
+                size: "small",
+                onPress: () => env.closeGithubRepo(),
+            }),
+            ui.text(selected.fullName, TITLE),
+            selected.isPrivate ? ui.badge({ text: env.I18n.T("github.private"), variant: "subtle" }) : null,
+            ui.spacer({ grow: 1 }),
+            selected.htmlUrl
+                ? ui.button({
+                      key: "github-repo-open",
+                      text: env.I18n.T("github.open"),
+                      variant: "ghost-muted",
+                      size: "small",
+                      onPress: () => env.openUrl(selected.htmlUrl),
+                  })
+                : null,
+        ]),
+        ui.row({ w: "full", gap: 6, align: "center", shrink: true, minW: 0, wrap: true }, [
+            ...tabs.map(([id, label]) =>
+                ui.button({
+                    key: `github-tab-${id}`,
+                    text: label,
+                    variant: selected.tab === id ? "neutral" : "ghost-muted",
+                    size: "small",
+                    onPress: () => env.setGithubTab(id),
+                }),
+            ),
+            ui.spacer({ grow: 1 }),
+            ui.text(env.I18n.T("github.defaultBranch", { branch: selected.defaultBranch }), FAINT),
+        ]),
+    ];
+    if (selected.tab === "issues") rows.push(githubIssueForm(env, selected));
+    if (selected.tab === "pulls") rows.push(githubPullForm(env, selected));
+    rows.push(githubRepoItems(env, selected));
+    return ui.col({ ...CARD, key: "github-repo", gap: 10 }, rows);
+}
+
+function githubIssueForm(env, selected) {
+    return ui.col({ w: "full", gap: 6, key: "github-issue-form" }, [
+        ui.text(env.I18n.T("github.issue.new"), TITLE),
+        ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [
+            ui.field({
+                key: "github-issue-title",
+                editor: env.issueTitle,
+                placeholder: env.I18n.T("github.issue.title"),
+                label: env.I18n.T("github.issue.title"),
+                ...FIELD,
+            }),
+            ui.field({
+                key: "github-issue-body",
+                editor: env.issueBody,
+                placeholder: env.I18n.T("github.issue.body"),
+                label: env.I18n.T("github.issue.body"),
+                ...FIELD,
+            }),
+            ui.button({
+                key: "github-issue-create",
+                text: env.I18n.T("github.issue.create"),
+                variant: "neutral",
+                size: "small",
+                disabled: env.state.github.action.status === "running",
+                onPress: () => env.createGithubIssue(),
+            }),
+        ]),
+    ]);
+}
+
+function githubPullForm(env, selected) {
+    return ui.col({ w: "full", gap: 6, key: "github-pull-form" }, [
+        ui.text(env.I18n.T("github.pull.new"), TITLE),
+        ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [
+            ui.field({
+                key: "github-pr-head",
+                editor: env.prHead,
+                placeholder: env.I18n.T("github.pull.head"),
+                label: env.I18n.T("github.pull.head"),
+                ...FIELD,
+            }),
+            ui.field({
+                key: "github-pr-title",
+                editor: env.prTitle,
+                placeholder: env.I18n.T("github.pull.title"),
+                label: env.I18n.T("github.pull.title"),
+                ...FIELD,
+            }),
+            ui.field({
+                key: "github-pr-body",
+                editor: env.prBody,
+                placeholder: env.I18n.T("github.pull.body"),
+                label: env.I18n.T("github.pull.body"),
+                ...FIELD,
+            }),
+            ui.button({
+                key: "github-pr-create",
+                text: env.I18n.T("github.pull.create"),
+                variant: "neutral",
+                size: "small",
+                disabled: env.state.github.action.status === "running",
+                onPress: () => env.createGithubPullRequest(),
+            }),
+        ]),
+    ]);
+}
+
+function githubRepoItems(env, selected) {
+    if (selected.status === "idle" || selected.status === "loading") return loading();
+    if (selected.status === "failed") return failed(env, selected.error, () => env.loadGithubRepo());
+    const items = selected.items || [];
+    if (items.length === 0) {
+        const key =
+            selected.tab === "branches"
+                ? "github.branches.empty"
+                : selected.tab === "issues"
+                  ? "github.issues.empty"
+                  : selected.tab === "pulls"
+                    ? "github.pulls.empty"
+                    : "github.workflows.empty";
+        return ui.col(EMPTY, [ui.text(env.I18n.T(key), TITLE), ui.text(env.I18n.T(`${key}.hint`), MUTED)]);
+    }
+    if (selected.tab === "branches") {
+        return ui.col(
+            { w: "full", gap: 2 },
+            items.map((branch, i) =>
+                ui.row({ key: `github-branch-${i}`, w: "full", gap: 8, align: "center", px: 8, py: 6 }, [
+                    ui.text(String(branch.name || ""), BODY),
+                    branch.protected ? ui.badge({ text: env.I18n.T("github.branch.protected"), variant: "subtle" }) : null,
+                    ui.spacer({ grow: 1 }),
+                    ui.text(String((branch.commit && branch.commit.sha) || "").slice(0, 7), FAINT),
+                ]),
+            ),
+        );
+    }
+    if (selected.tab === "issues") {
+        return ui.col(
+            { w: "full", gap: 6 },
+            items.map((issue, i) => githubIssueRow(env, selected, issue, i)),
+        );
+    }
+    if (selected.tab === "pulls") {
+        return ui.col(
+            { w: "full", gap: 6 },
+            items.map((pull, i) =>
+                ui.col({ key: `github-pull-${i}`, w: "full", gap: 3, px: 10, py: 8, radius: 8, fill: "surface-1" }, [
+                    ui.row({ w: "full", gap: 8, align: "center" }, [
+                        ui.text(`#${pull.number} ${String(pull.title || "")}`, TITLE),
+                        pull.draft ? ui.badge({ text: env.I18n.T("github.draft"), variant: "subtle" }) : null,
+                        ui.spacer({ grow: 1 }),
+                        pull.html_url
+                            ? ui.button({
+                                  key: `github-pull-open-${i}`,
+                                  text: env.I18n.T("github.open"),
+                                  variant: "ghost-muted",
+                                  size: "small",
+                                  onPress: () => env.openUrl(pull.html_url),
+                              })
+                            : null,
+                    ]),
+                    ui.text(
+                        `${(pull.user && pull.user.login) || ""} · ${(pull.head && pull.head.ref) || ""} → ${(pull.base && pull.base.ref) || ""}`,
+                        FAINT,
+                    ),
+                ]),
+            ),
+        );
+    }
+    return ui.col({ w: "full", gap: 6 }, [
+        ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [
+            ui.field({
+                key: "github-workflow-ref",
+                editor: env.workflowRef,
+                placeholder: env.I18n.T("github.workflow.ref", { branch: selected.defaultBranch }),
+                label: env.I18n.T("github.workflow.ref", { branch: selected.defaultBranch }),
+                ...FIELD,
+            }),
+            ui.button({
+                key: "github-workflows-refresh",
+                text: env.I18n.T("action.refresh"),
+                variant: "ghost-muted",
+                size: "small",
+                disabled: selected.status === "loading",
+                onPress: () => env.loadGithubRepo(),
+            }),
+        ]),
+        ...items.map((workflow, i) =>
+            ui.row({ key: `github-workflow-${i}`, w: "full", gap: 8, align: "center", px: 10, py: 8, radius: 8, fill: "surface-1" }, [
+                ui.col({ gap: 2, grow: 1, shrink: true, minW: 0 }, [
+                    ui.text(String(workflow.name || workflow.path || workflow.id || env.I18n.T("github.workflow.unnamed")), TITLE),
+                    ui.text(String(workflow.path || workflow.id || ""), FAINT),
+                ]),
+                workflow.state ? ui.badge({ text: String(workflow.state), variant: "subtle" }) : null,
+                ui.button({
+                    key: `github-workflow-run-${i}`,
+                    text: env.I18n.T("github.workflow.run"),
+                    variant: "neutral",
+                    size: "small",
+                    disabled: env.state.github.action.status === "running",
+                    onPress: () => env.dispatchGithubWorkflow(workflow),
+                }),
+                workflow.html_url
+                    ? ui.button({
+                          key: `github-workflow-open-${i}`,
+                          text: env.I18n.T("github.open"),
+                          variant: "ghost-muted",
+                          size: "small",
+                          onPress: () => env.openUrl(workflow.html_url),
+                      })
+                    : null,
+            ]),
+        ),
+    ]);
+}
+
+function githubIssueRow(env, selected, issue, i) {
+    const open = selected.commentIssue === issue.number;
+    return ui.col({ key: `github-issue-${i}`, w: "full", gap: 6, px: 10, py: 8, radius: 8, fill: "surface-1" }, [
+        ui.row({ w: "full", gap: 8, align: "center" }, [
+            ui.text(`#${issue.number} ${String(issue.title || "")}`, TITLE),
+            ui.badge({
+                text: issue.state === "closed" ? env.I18n.T("github.issue.closed") : env.I18n.T("github.issue.open"),
+                variant: issue.state === "closed" ? "subtle" : "success",
+            }),
+            ui.spacer({ grow: 1 }),
+            ui.button({
+                key: `github-issue-toggle-${i}`,
+                text: issue.state === "closed" ? env.I18n.T("github.issue.reopen") : env.I18n.T("github.issue.close"),
+                variant: "ghost-muted",
+                size: "small",
+                disabled: env.state.github.action.status === "running",
+                onPress: () => env.toggleGithubIssue(issue),
+            }),
+            ui.button({
+                key: `github-issue-comment-${i}`,
+                text: env.I18n.T("github.issue.comment"),
+                variant: "ghost-muted",
+                size: "small",
+                onPress: () => env.selectGithubIssue(issue.number),
+            }),
+            issue.html_url
+                ? ui.button({
+                      key: `github-issue-open-${i}`,
+                      text: env.I18n.T("github.open"),
+                      variant: "ghost-muted",
+                      size: "small",
+                      onPress: () => env.openUrl(issue.html_url),
+                  })
+                : null,
+        ]),
+        ui.text(
+            [
+                issue.user && issue.user.login ? `@${issue.user.login}` : "",
+                typeof issue.comments === "number" ? env.I18n.T("github.issue.comments", { count: String(issue.comments) }) : "",
+            ]
+                .filter(Boolean)
+                .join(" · "),
+            FAINT,
+        ),
+        open
+            ? ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [
+                  ui.field({
+                      key: `github-issue-comment-body-${i}`,
+                      editor: env.commentBody,
+                      placeholder: env.I18n.T("github.issue.commentPlaceholder"),
+                      label: env.I18n.T("github.issue.commentPlaceholder"),
+                      ...FIELD,
+                  }),
+                  ui.button({
+                      key: `github-issue-comment-send-${i}`,
+                      text: env.I18n.T("github.issue.commentSend"),
+                      variant: "neutral",
+                      size: "small",
+                      disabled: env.state.github.action.status === "running",
+                      onPress: () => env.commentOnGithubIssue(issue.number),
+                  }),
+              ])
+            : null,
     ]);
 }
 

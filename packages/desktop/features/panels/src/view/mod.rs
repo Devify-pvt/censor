@@ -18,7 +18,7 @@ use crate::width::{SESSION_MIN_W, chat_width, chat_width_max, session_row_availa
 
 pub use crate::dock::{bottom_dock, bottom_dock_active, bottom_reserve_height};
 pub use crate::menus::context_menus;
-pub use region::{header_slot_width, side_region, story_card};
+pub use region::{WORKSPACE_DIVIDER, WORKSPACE_MARGIN, WORKSPACE_RADIUS, header_slot_width, side_region, story_card};
 pub use strip::TAB_UI;
 
 pub(crate) use pane::{pane_box, pane_shows_new_tab_view};
@@ -106,11 +106,9 @@ fn side_toggle_shell(host: &dyn PanelsHost, p: &Pal) -> Option<El> {
     // On the session header's and strip's centre line, 12 pt inside the card's end edge (`8 + 12 = 20`).
     // When the side region is open without a tab bar (sole-tab compact strip), slide inward on
     // `SIDE_SPRING` along the chat panel's end edge.
-    let side_offset = if open && !in_strip {
-        side_slot_width(side_width(host, laid_w))
-    } else {
-        0.0
-    };
+    // The side card overlays the full-size centre panel and the header never moves, so the
+    // toggle keeps its place at the header's trailing edge in both states.
+    let side_offset = 0.0;
     let sw = opencode_ui::style::settled_software();
     let icon_fade: Anim = if sw { INSTANT } else { SIDE_SPRING.into() };
     let mut toggle = el()

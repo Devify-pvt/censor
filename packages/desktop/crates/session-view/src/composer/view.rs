@@ -59,6 +59,11 @@ fn apply_card_surface_in(
     };
     underlay
         .fill(composer_fill(p))
+        // The post-prompt chatbar is a rounded outer container, so keep this as a thin
+        // 1 pt outline with an inset ring only; do not touch editor height, width or controls.
+        .border(1.0, p.border_muted)
+        .border_layout()
+        .box_shadow(Pal::ring_out(p.border_muted))
         .elevate(p.raised)
         .clip_soft(0.0)
 }

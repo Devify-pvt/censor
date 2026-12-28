@@ -32,6 +32,49 @@
   "entries": [
     {
       "type": "plugin",
+      "bundled": false,
+      "id": "github",
+      "name": "GitHub",
+      "version": "1.0.0",
+      "contract": "1.0",
+      "description": "Connect repositories, pull requests, issues, and workflows with Censor.",
+      "category": "git-version-control",
+      "icon": "https://github.githubassets.com/favicons/favicon.svg",
+      "oauth": {
+        "provider": "github",
+        "scopes": [
+          "repo",
+          "gist",
+          "read:org",
+          "workflow"
+        ]
+      },
+      "linkScopes": [
+        {
+          "title": "Gists",
+          "detail": "Read and write access"
+        },
+        {
+          "title": "Organizations and teams",
+          "detail": "Read-only access"
+        },
+        {
+          "title": "Repositories",
+          "detail": "Public and private"
+        },
+        {
+          "title": "Workflow",
+          "detail": "Update GitHub Action workflow files."
+        }
+      ],
+      "publisher": {
+        "id": "censor",
+        "name": "Censor",
+        "verified": true
+      }
+    },
+    {
+      "type": "plugin",
       "bundled": true,
       "id": "browser",
       "name": "Browser",
@@ -247,7 +290,7 @@
       "name": "SSH",
       "version": "0.2.0",
       "contract": "1.1",
-      "description": "OpenCode servers on hosts you reach over SSH: Add SSH server, the tunnel, sign-in prompts and each host's row in Settings > Servers",
+      "description": "Censor servers on hosts you reach over SSH: Add SSH server, the tunnel, sign-in prompts and each host's row in Settings > Servers",
       "category": "cloud-devops",
       "publisher": {
         "id": "censor",
@@ -277,7 +320,7 @@
       "name": "Updater",
       "version": "1.0.0",
       "contract": "1.11",
-      "description": "Keeps OpenCode current: the titlebar's Update pill, Settings > Updates, Check for Updates…, and What's new after an update",
+      "description": "Keeps Censor current: the titlebar's Update pill, Settings > Updates, Check for Updates…, and What's new after an update",
       "category": "utilities",
       "publisher": {
         "id": "censor",
@@ -307,7 +350,7 @@
       "name": "WSL",
       "version": "0.2.0",
       "contract": "1.1",
-      "description": "OpenCode servers in your WSL distros: Add WSL server, each distro's server started and watched, and its row in Settings > Servers",
+      "description": "Censor servers in your WSL distros: Add WSL server, each distro's server started and watched, and its row in Settings > Servers",
       "category": "cloud-devops",
       "publisher": {
         "id": "censor",

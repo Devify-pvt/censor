@@ -185,7 +185,7 @@ pub(crate) fn scope_key(s: &App) -> String {
                 .map_or_else(|| crate::servers::runtime::active(s), |t| &t.server);
             format!("draft:{}\0{}", server.as_str(), id)
         }
-        Route::Home | Route::Automations => {
+        Route::Home | Route::Automations | Route::Plugins => {
             let server = crate::servers::runtime::active(s);
             format!("dir:{}\0{}", server.as_str(), s.composer_directory())
         }

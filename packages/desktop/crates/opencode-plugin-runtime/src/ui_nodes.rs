@@ -110,7 +110,7 @@ pub fn base_nodes<S: 'static>(command_strokes: fn(&str) -> Vec<Chord>) -> Vec<Ho
         node_fn("radio", radio),
         node_fn("checkbox", checkbox),
         node_fn("badge", data_display::badge),
-        node_fn("loader", |a| Ok(Loader::new().size(a.number("size").unwrap_or(16.0) as f32).build(&kit(&p(a))))),
+        node_fn("loader", |a| Ok(opencode_ui::style::activity_ring_sized(&p(a), a.number("size").unwrap_or(16.0) as f32))),
         node_fn("serverIndicator", server_indicator),
         node_fn("progressCircle", progress_circle),
         node_fn("progressBar", data_display::progress_bar),
@@ -418,9 +418,9 @@ fn button(a: &mut NodeArgs) -> Result<El, String> {
     }
     if loading {
         let k_spin = k.clone();
-        b = b.label_with(move |style, ink| {
-            let spinner = Loader::new().size(14.0).color(ink).build(&k_spin);
-            row().gap(6.0).center_y().child(spinner).child(text(words).font(style).color(ink))
+        b = b.label_with(move |_style, ink| {
+            let spinner = opencode_ui::style::dot_loader(14.0, ink);
+            row().gap(6.0).center_y().child(spinner).child(text(words).font(_style).color(ink))
         });
     }
     let el = focus(a, widgets::not_allowed(b.build(&k), disabled));

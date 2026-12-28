@@ -299,30 +299,52 @@ pub fn is_panel_dialog(app: &App) -> bool {
 }
 
 /// The Plugins page rendered for the main panel (`shell/view/mod.rs`), without a modal scrim or
-/// separate card: Esc dismisses it back to the session.
+/// separate card. The marketplace plugin's `plugins` dialog is the page both when opened as a
+/// dialog and when `Route::Plugins` is the active route. Esc closes it and returns Home from the
+/// Plugins route.
 pub fn panel_dialog(app: &App, p: &Pal) -> Option<El> {
-    let open = app.plugins.dialog.as_ref()?;
-    if !is_panel_dialog(app) {
+    let open = app.plugins.dialog.as_ref();
+    let open_is_plugins = open
+        .is_some_and(|d| d.plugin.as_ref() == "marketplace" && d.id == "plugins");
+    let route_is_plugins = *rune::Tracked::untracked(&app.route) == crate::Route::Plugins
+        && !app.settings_open();
+    if !open_is_plugins && !route_is_plugins {
         return None;
     }
-    let (i, _) = app.plugins.running().find(|(_, pl)| pl.half.id == open.plugin)?;
+    if route_is_plugins {
+        crate::plugin_host::dormant::want_now(app, "marketplace");
+    }
+    let (i, _) = app
+        .plugins
+        .running()
+        .find(|(_, pl)| pl.half.id.as_ref() == "marketplace")?;
     let f = app.plugins.list[i]
         .half
         .contribs
         .borrow()
         .dialogs
         .iter()
-        .find(|c| c.spec.id == open.id)?
+        .find(|c| c.spec.id == "plugins")?
         .f("render")
         .cloned()?;
-    let content = render(app, p, i, &["dialog:", open.id.as_str()].concat(), &f, map([("data", open.data.clone())]));
+    let data = open
+        .filter(|d| d.id == "plugins")
+        .map_or(Data::Nil, |d| d.data.clone());
+    let content = render(app, p, i, &["dialog:", "plugins"].concat(), &f, map([("data", data)]));
     Some(
         col()
             .key("plugins-panel")
             .w_full()
             .h_full()
             .on_escape(|s: &mut App, tx: &mut Tx| {
-                requests::dismiss_dialog(s, tx);
+                if s.plugins.dialog.as_ref().is_some_and(|d| {
+                    d.plugin.as_ref() == "marketplace" && d.id == "plugins"
+                }) {
+                    requests::dismiss_dialog(s, tx);
+                }
+                if *s.route == crate::Route::Plugins {
+                    *s.route = crate::Route::Home;
+                }
                 tx.instant();
             })
             .child(content),

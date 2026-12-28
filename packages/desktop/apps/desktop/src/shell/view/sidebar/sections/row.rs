@@ -569,7 +569,7 @@ fn build_pill(
     let line2 = design.second_line(p, m.line2.project, m.line2.server.as_deref(), age.as_deref(), meta);
     let two = line2.is_some();
     let row_h = if two { TWO_LINE_H } else { super::ROW_H };
-    let pill = row().w_full().h(row_h).px(8.0).gap(8.0);
+    let pill = row().w_full().h(row_h).px(8.0).gap(8.0).border(1.0, p.border_muted);
     // A two-line row hangs its avatar and slot from the first line, which centres where a
     // one-line row's does (14 pt down), so the slot and actions keep their place.
     let pill = if two { pill.items_start().pt(6.0) } else { pill.center_y() };

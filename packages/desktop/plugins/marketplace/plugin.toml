@@ -5,3 +5,4 @@ version = "0.1.0"
 contract = "1.22"
 description = "Browse and manage Censor plugins"
 entry = "init.js"
+capabilities = ["network", "secrets"]

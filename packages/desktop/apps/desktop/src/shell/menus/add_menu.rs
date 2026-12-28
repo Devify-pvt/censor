@@ -219,7 +219,7 @@ impl App {
                     || crate::servers::runtime::same_peer_key(server, crate::servers::runtime::active(self)))
                     && self.session(id).is_none_or(|i| i.parent.is_none())
             }
-            Route::Home | Route::Automations => false,
+            Route::Home | Route::Automations | Route::Plugins => false,
         }
     }
 

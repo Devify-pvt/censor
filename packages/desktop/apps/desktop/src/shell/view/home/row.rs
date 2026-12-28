@@ -264,6 +264,7 @@ pub(super) fn list_row(
             .gap(ROW_GAP)
             .center_y()
             .radius(6.0)
+            .border(1.0, p.border_muted)
             .focus_inset(p)
             .hover_group()
             .hover(p.hover)

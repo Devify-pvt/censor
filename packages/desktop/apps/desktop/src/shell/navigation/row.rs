@@ -151,6 +151,7 @@ fn render_draft_row_inner(p: &Pal, uid: &str, id: &str, title: String, selected:
                 .gap(8.0)
                 .center_y()
                 .radius(6.0)
+                .border(1.0, if selected { p.border_muted } else { Color::TRANSPARENT })
                 .clip_x()
                 .fill(if selected { p.pressed } else { Color::TRANSPARENT })
                 .hover(if selected { p.pressed } else { p.hover })
@@ -433,6 +434,7 @@ fn render_session_row(
             let row_el = if stacked { row_el.items_start() } else { row_el.center_y() };
             let row_el = row_el
                 .radius(6.0)
+                .border(1.0, if highlighted || marked { p.border_muted } else { Color::TRANSPARENT })
                 .focus_inset(p)
                 .hover_group_focus()
                 .hover_motion(INSTANT, INSTANT)

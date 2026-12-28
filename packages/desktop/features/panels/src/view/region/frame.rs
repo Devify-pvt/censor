@@ -18,7 +18,7 @@ use crate::state::{
     CloseTabGuardEvent, FocusMode, ResolvedEntry, ResolvedRegion, resolve_side_region, side_open,
 };
 use crate::{SessionPane, SessionTabs};
-use crate::width::{side_slot_width, side_width, split_ratio};
+use crate::width::{CENTER_EDGE, side_slot_width, side_width, split_ratio};
 
 /// Desktop's `panelOpacity` (`panel-motion.ts`): a side card's contents fade only across the
 /// last 15% of its travel, `min(1, (1 - closed) / 0.15)`. Over SIDE_SPRING (critically damped,
@@ -55,7 +55,12 @@ const OPEN_FADE: Anim = Anim::new(Curve::tween(
 ));
 /// How far the open side card's elevation shows past the side region's start edge.
 const SIDE_BLEED: f32 = 0.0;
-/// Corner radius of the raised side card and its fade scrim.
+/// Shared workspace outer geometry: one rounded container encloses the centre chat and right side panel.
+pub const WORKSPACE_RADIUS: f32 = 16.0;
+pub const WORKSPACE_MARGIN: f32 = 12.0;
+pub const WORKSPACE_DIVIDER: f32 = 1.0;
+/// Corner radius of the raised side card and its fade scrim: it overlays the centre panel
+/// at exactly its size and position, so it shares the page frame's 10 pt radius everywhere.
 const CARD_RADIUS: f32 = 10.0;
 
 pub(super) struct SideFramePrep {
@@ -125,7 +130,7 @@ pub(super) fn prepare_side_frame(
         SlotPhase::Resting(_) => follow_sidebar,
         SlotPhase::Dragging => false,
     };
-    let col_bottom = 8.0 + chrome.foot;
+    let col_bottom = CENTER_EDGE + chrome.foot;
     let top = chrome.top;
     let layer_top = if scale > 0.0 {
         ((main_top * scale + 0.5).floor() + ((top - main_top) * scale + 0.5).floor()) / scale
@@ -470,16 +475,16 @@ pub(super) fn finish_side_region(
     // for it here. `layer_top` aligns vertically with `<main>`, while `paint_contained_self`
     // locks horizontal snapping to the panel's own left edge during resizes and `SIDE_SPRING` slides.
     // A small gap at the window's right edge keeps the dock off it.
-    let right_inset = 8.0;
+    let right_inset = CENTER_EDGE;
     let column = col()
         .key("side-column")
         .pin(
-            Some(SIDE_BLEED),
+            None,
             Some(prep.layer_top),
             Some(right_inset),
             Some(prep.col_bottom - (prep.layer_top - prep.top)),
         )
-        .paint_contained_self();
+        .paint_contained(main);
     let mut column = if prep.follow_sidebar {
         column
     } else {
@@ -494,8 +499,8 @@ pub(super) fn finish_side_region(
     }
     column = column.child(
         el().key("side-dim")
-            .pin(Some(0.0), Some(8.0), Some(0.0), Some(0.0))
-            .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .corners([CARD_RADIUS; 4])
             .fill(p.bg_deep)
             .opacity(if prep.col_open { 0.0 } else { 1.0 })
             .opacity_motion(if opencode_ui::style::settled_software() {
@@ -539,8 +544,12 @@ pub(super) fn finish_side_region(
         .clip_soft(0.0)
         .child(col_area)
         .child(bottom_spacer);
+    // Pinned out of flow at the row's end edge: the animated slot still drives the slide, but
+    // the wrap reserves no row width, so the centre panel keeps its exact size in both states
+    // and the card overlays it at the same size and position.
     el().key("side-region-wrap")
         .h_full()
+        .pin(None, Some(0.0), Some(0.0), Some(0.0))
         .paint_contained(main)
         .child(outer.child(clip))
 }
@@ -606,20 +615,20 @@ pub(super) fn finish_story_card(
 ) -> El {
     card_frame(p)
         .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
-        .child(wrap_body_clip(p, body, true, bottom_corners))
+        .child(wrap_body_clip(body, true, bottom_corners))
         .key("side-panel")
         .size(width, height)
 }
 
 #[inline(never)]
 fn card_frame(p: &Pal) -> El {
-    // The right dock is a detached panel: rounded on its outer (right) corners with gaps around it
-    // so the background theme shows through on the top, right, and bottom.
+    // The side card overlays the centre panel at exactly its size and position, so it shares
+    // the centre panel's fully rounded corners and the same subtle outline on every edge.
     col()
         .w_full()
-        .mt(8.0)
-        .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
-        .clip_corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
+        .corners([CARD_RADIUS; 4])
+        .clip_corners([CARD_RADIUS; 4])
+        .border(0.5, p.border)
         .fill(p.bg_deep)
 }
 
@@ -637,7 +646,6 @@ pub(super) fn side_bottom_corners(
 /// without rebuilding the retained side-body region.
 #[inline(never)]
 pub(super) fn wrap_body_clip(
-    p: &Pal,
     body: El,
     clip_rounded: bool,
     bottom_corners: Option<[f32; 2]>,
@@ -659,20 +667,9 @@ pub(super) fn wrap_body_clip(
         }
     };
     wrap = wrap.child(body);
-    if !clip_rounded {
-        // Mask the 4 outer corner wedges against `p.bg_deep` inside `side-body-clip`'s axis-aligned
-        // `clip_soft(0.0)` so full-bleed browser/office/PDF surfaces never paint square corners
-        // outside `card_frame`'s `CARD_RADIUS` while sliding, without opening an off-screen pass
-        // or touching `card_frame`'s outer raised shadow.
-        wrap = wrap.child(
-            el().key("side-corners")
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .clip_soft(0.0)
-                .corners([0.0, CARD_RADIUS, CARD_RADIUS, 0.0])
-                .outline(CARD_RADIUS, 0.0, opencode_ui::style::composer_fill(p))
-                .a11y_hidden(),
-        );
-    }
+    // Rune skips width-0 outlines, so the old side-corners mask painted nothing and exposed
+    // square black corners while sliding. zoom now fills the shell ground with composer_fill,
+    // so rounded clipping here is enough to keep every corner consistent in all phases.
     wrap
 }
 

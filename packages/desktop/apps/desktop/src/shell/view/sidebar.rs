@@ -61,6 +61,7 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str, 
         .gap(8.0)
         .center_y()
         .radius(6.0)
+        .border(1.0, p.border_muted)
         .focus_inset(p)
         .hover_group_focus()
         .hover(if pressed { Color::TRANSPARENT } else { p.hover })
@@ -335,6 +336,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
         // subscription across Session A -> Session B switches while still updating on Automations.
         (
             matches!(rune::Tracked::untracked(&s.route), Route::Automations),
+            matches!(rune::Tracked::untracked(&s.route), Route::Plugins),
             matches!(rune::Tracked::untracked(&s.route), Route::Home) && *rune::Tracked::untracked(&s.gestures.home_open),
         ),
         // Native gutters are measured after layout, outside Tracked state. A list must
@@ -360,13 +362,14 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
         let settings_open = s.settings_open();
         let route = rune::Tracked::untracked(&s.route);
         let automations_open = *route == Route::Automations && !settings_open;
+        let plugins_open = *route == Route::Plugins && !settings_open;
         let home = *route == Route::Home && *rune::Tracked::untracked(&s.gestures.home_open) && !settings_open;
         let actions_inputs = (
             (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
             opencode_i18n::locale().id(),
             session_view::scroller::device_scale().to_bits(),
             crate::keymap::overrides::version(),
-            (home, automations_open, settings_open),
+            (home, automations_open, plugins_open, settings_open),
         );
         rune::region_with("sidebar-actions", actions_inputs, || {
             col()
@@ -376,11 +379,13 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
                 // rounded corners stay inside the sidebar's clip.
                 .pr(crate::shell::navigation::list::GUTTER)
                 .gap(3.0)
-                .children(actions(p, automations_open))
+                .children(actions(p, automations_open, plugins_open))
         })
     });
     let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
-    let has_native_header = chrome.sidebar_header();
+    // The browser puts its sidebar toggle over the adjacent panel, so its navigation begins at
+    // the top instead of reserving Desktop's 48 pt sidebar-header row.
+    let has_native_header = chrome.sidebar_header() && !cfg!(target_arch = "wasm32");
     let header_standalone = !has_native_header && !header_slots.is_empty();
     let mut header_slots_iter = Some(header_slots);
     col()
@@ -432,7 +437,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
         // Settings sits at the sidebar's foot, as the desktop shell has it.
         .child(
             col().key("sidebar-foot").w_full().pt(6.0).pr(crate::shell::navigation::list::GUTTER).child(
-                action_row(p, "sidebar-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), crate::keymap::Bind::Settings.keycaps(), s.settings_open())
+                action_row(p, "sidebar-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), crate::keymap::Bind::Settings.keycaps(), true)
                     .on_press(|s: &mut App, _tx: &mut Tx| s.open_settings()),
             ),
         )
@@ -459,8 +464,10 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
     rune::region_with("sidebar-header", inputs, || build_row(None))
 }
 
-fn actions(p: &Pal, automations_open: bool) -> Vec<El> {
-    let new = action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
+fn actions(p: &Pal, automations_open: bool, plugins_open: bool) -> Vec<El> {
+    // New Session is the primary action and always reads as selected, so its fill and
+    // border show permanently like the Settings row's.
+    let new = action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), true)
         .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
         .preserve_focus_on_press(true)
         .on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
@@ -469,7 +476,22 @@ fn actions(p: &Pal, automations_open: bool) -> Vec<El> {
     let automations = action_row(p, "vertical-tabs-automations", &crate::automations::CLOCK, t!("automations.title"), vec![], automations_open)
         .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
         .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx));
-    vec![new, automations]
+    let plugins = action_row(p, "vertical-tabs-plugins", &ic::EXTENSIONS, "Plugins", vec![], plugins_open)
+        .matched(super::titlebar::NAV_PLUGINS).matched_crop().motion(GLIDE)
+        .on_press(|s: &mut App, tx: &mut Tx| {
+            s.close_settings();
+            crate::start_location::cancel_pending_new_session(s);
+            if !crate::plugin_host::ensure_plugin_running(s, "marketplace")
+                && let Some(index) = s.plugins.find("marketplace")
+                && matches!(s.plugins.list[index].life, crate::plugin_host::Life::Errored { .. })
+            {
+                s.plugins.list[index].half.failed.borrow_mut().clear();
+                crate::plugin_host::reload_plugin(s, index);
+            }
+            *s.route = Route::Plugins;
+            tx.instant();
+        });
+    vec![new, automations, plugins]
 }
 
 /// The sidebar's list: shares `App::nav_surface` with `App::nav_order` so rendered order and

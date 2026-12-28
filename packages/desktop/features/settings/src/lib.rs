@@ -108,7 +108,7 @@ pub struct Settings {
     /// Experimental › Media in the timeline (`general.transcriptMedia`, `opencode#68464`).
     pub transcript_media: Option<bool>,
     /// Experimental › Model roles (`general.modelRoles`, `opencode#69420`): dedicated Settings ›
-    /// Roles page for assigning models to subagents and background tasks.
+    /// Roles page for assigning models to subagents and background tasks (on by default).
     pub model_roles: Option<bool>,
     /// Experimental › Timeline icon tiles (`timelineTiles`, default false): unified 22 pt outline
     /// tiles and corner status pips for standalone subagent, script, shell, and notice rows.

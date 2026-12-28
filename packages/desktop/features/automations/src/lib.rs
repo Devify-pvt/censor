@@ -31,11 +31,11 @@ use source::{BgResult, MutatePhase, Operation, ServerState};
 
 pub const DELETE_OVERLAY_ID: &str = "automations.delete";
 
-/// clock icon from packages/ui/src/icons/catalog.ts (opencode#66393).
+/// Plug-in-circle icon for Automations in the sidebar.
 pub static CLOCK: Icon = Icon {
     name: "clock",
     view: 16.0,
-    body: r#"<path d="M14.5 8C14.5 11.5899 11.5899 14.5 8 14.5C4.41015 14.5 1.5 11.5899 1.5 8C1.5 4.41015 4.41015 1.5 8 1.5C11.5899 1.5 14.5 4.41015 14.5 8Z" stroke="currentColor"/><path d="M8 4.5V8L10.5 9.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"#,
+    body: r#"<path d="M11.6 12.6C10.55 13.48 9.21 14 7.75 14C4.57 14 2 11.43 2 8.25C2 5.07 4.57 2.5 7.75 2.5C10.93 2.5 13.5 5.07 13.5 8.25C13.5 9.2 13.27 10.1 12.86 10.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M6.2 7.1V5.5M9.3 7.1V5.5M5.3 7.1H10.2V8.2C10.2 9.55 9.1 10.65 7.75 10.65C6.4 10.65 5.3 9.55 5.3 8.2V7.1Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.75 10.65V12.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>"#,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

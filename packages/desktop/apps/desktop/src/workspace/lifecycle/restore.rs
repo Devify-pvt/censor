@@ -193,12 +193,12 @@ pub fn draft_key(route: &Route) -> Option<String> {
 }
 
 pub(crate) fn draft_key_ref(route: &Route) -> Option<&str> {
-    match route { Route::Session { id, .. } | Route::Draft(id) => Some(id), Route::Home | Route::Automations => None }
+    match route { Route::Session { id, .. } | Route::Draft(id) => Some(id), Route::Home | Route::Automations | Route::Plugins => None }
 }
 
 fn to_restore_route(route: &Route) -> RestoreRoute {
     match route {
-        Route::Home | Route::Automations => RestoreRoute::Home,
+        Route::Home | Route::Automations | Route::Plugins => RestoreRoute::Home,
         Route::Draft(id) => RestoreRoute::Draft(id.clone()),
         Route::Session { server, id } => RestoreRoute::Session { server: server.clone(), id: id.clone() },
     }
@@ -300,7 +300,7 @@ impl RestoreHost for App {
     fn hash_route(&self, state: &mut dyn Hasher) {
         let mut state = state;
         match &*self.route {
-            Route::Home | Route::Automations => 0u8.hash(&mut state),
+            Route::Home | Route::Automations | Route::Plugins => 0u8.hash(&mut state),
             Route::Session { server, id } => (1u8, server, id.as_str()).hash(&mut state),
             Route::Draft(id) => (2u8, id.as_str()).hash(&mut state),
         }

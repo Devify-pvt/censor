@@ -142,3 +142,62 @@ test("CLI refuses to overwrite an invalid service.json on serve --service while 
   expect(await Bun.file(registration).exists()).toBe(false)
   expect(await Bun.file(file).text()).toBe(raw)
 })
+
+
+it.live("device registration rejects malformed codes before any network call", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "opencode-register-device-" })
+    const config = path.join(root, "config")
+    const state = path.join(root, "state")
+
+    yield* Effect.gen(function* () {
+      for (const bad of ["", "short", "with spaces in it!!", "x".repeat(43), "ünïcodé-code-not-valid!!"]) {
+        const error = yield* ServiceConfig.registerRemoteDevice(bad).pipe(Effect.flip)
+        expect(error).toBeInstanceOf(Error)
+        expect((error as Error).message).toContain("Invalid or expired Censor device pairing code")
+      }
+      expect(yield* ServiceConfig.read()).toEqual({})
+    }).pipe(Effect.provideService(Global.Service, Global.make({ config, state })))
+  }).pipe(Effect.provide(NodeServices.layer)),
+)
+
+it.live("device identity is stored but never shown by service get, and unregister clears it", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "opencode-remote-device-redaction-" })
+    const config = path.join(root, "config")
+    const state = path.join(root, "state")
+    const file = path.join(config, ServiceConfig.filename())
+
+    yield* Effect.gen(function* () {
+      const identity = {
+        id: "11111111-2222-4333-8444-555555555555",
+        secret: "C".repeat(43),
+      }
+      yield* fs.makeDirectory(config, { recursive: true })
+      yield* fs.makeDirectory(state, { recursive: true })
+      yield* fs.writeFileString(
+        file,
+        JSON.stringify({ remoteDevice: identity, password: "keep-me", remote: { route: "abc123" } }) + "\n",
+      )
+      expect(yield* ServiceConfig.read()).toEqual({
+        remoteDevice: identity,
+        password: "keep-me",
+        remote: { route: "abc123" },
+      })
+      const shown = yield* ServiceConfig.get()
+      expect(shown).not.toContain(identity.secret)
+      expect(shown).not.toContain("remoteDevice")
+      expect(shown).not.toContain("C".repeat(10))
+
+      yield* ServiceConfig.unregisterRemoteDevice()
+      const cleared = yield* ServiceConfig.read()
+      expect(cleared.remoteDevice).toBeUndefined()
+      expect(cleared.password).toBe("keep-me")
+      expect(cleared.remote).toEqual({ route: "abc123" })
+      const after = yield* ServiceConfig.get()
+      expect(after).not.toContain("keep-me")
+    }).pipe(Effect.provideService(Global.Service, Global.make({ config, state })))
+  }).pipe(Effect.provide(NodeServices.layer)),
+)

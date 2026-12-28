@@ -1,11 +1,7 @@
 //! First-launch startup splash screen and Censor ghost emblem.
 //!
-//! Official Electron references:
-//! - `packages/desktop/src/renderer/startup/splash.tsx` (geometry, insets, wordmark placement)
-//! - `packages/desktop/src/renderer/startup/splash.css` (1000 ms ease-out normalized stroke draw)
-//! - `packages/desktop/src/renderer/startup/machine.ts` (`Booting -> Hydrating -> Fading -> Revealed`)
-//! - `packages/desktop/src/renderer/desktop-app.tsx` (300 ms ease-out opacity fade, `pointer-events-none`)
-//! - `packages/app/src/new-session/wordmark.tsx` (exact 8-path `234×42` outline geometry + `fitStage` pitch grid)
+//! Follows the startup splash state machine (`Booting -> Hydrating -> Fading -> Revealed`)
+//! with a 300 ms ease-out opacity fade; the Censor emblem is the only mark drawn.
 
 use std::cell::Cell;
 use std::sync::{Arc, OnceLock};
@@ -14,10 +10,7 @@ use std::time::Duration;
 use opencode_kernel::Slot;
 use rune::machine::Effects;
 use rune::time::Instant;
-use rune::{
-    Anim, Color, Cx, Direction, Easing, El, LineCap, LineJoin, Path, Shape, StrokeStyle,
-    Transition, Tx, canvas, el,
-};
+use rune::{Anim, Cx, Direction, Easing, El, Transition, Tx, el};
 
 use crate::palette::Pal;
 use crate::{App, Route};
@@ -30,35 +23,12 @@ const FADE_TIMEOUT_MS: u64 = 350;
 
 const HYDRATION_TIMEOUT: Duration = Duration::from_millis(HYDRATION_TIMEOUT_MS);
 const FADE_TIMEOUT: Duration = Duration::from_millis(FADE_TIMEOUT_MS);
-const DRAW_DURATION_MS: f32 = 1_000.0;
 const DRAW_DURATION: Duration = Duration::from_millis(1_000);
 const FADE_DURATION_SECS: f32 = 0.3;
 /// Animation tick cadence (~60 Hz, aligned with `crate::AMBIENT_FPS`).
 const DRAW_STEP_INTERVAL: Duration = Duration::from_millis(16);
 
-const WORDMARK_VIEW_W: f32 = 234.0;
-const WORDMARK_VIEW_H: f32 = 42.0;
-
-/// Exact 8-path `234×42` OpenCode wordmark outline (`packages/app/src/new-session/wordmark.tsx:16-67`),
-/// matching `features/egg/src/view.rs::logo_at`'s integer `78×14` pitch grid vertex-for-vertex so the
-/// splash outline and New Session wordmark overlap with zero sub-pixel shift.
-const WORDMARK_PATHS: [&str; 8] = [
-    "M18 12H6V30H18V12ZM24 36H0V6H24V36Z",
-    "M36 30H48V12H36V30ZM54 36H36V42H30V6H54V36Z",
-    "M84 24H66V30H84V36H60V6H84V24ZM66 18H78V12H66V18Z",
-    "M108 12H96V36H90V6H108V12ZM114 36H108V12H114V36Z",
-    "M144 12H126V30H144V36H120V6H144V12Z",
-    "M168 12H156V30H168V12ZM174 36H150V6H174V36Z",
-    "M198 12H186V30H198V12ZM204 36H180V6H198V0H204V36Z",
-    "M216 12V18H228V12H216ZM234 24H216V30H234V36H210V6H234V24Z",
-];
-
-fn wordmark_paths() -> &'static [Path; 8] {
-    static PARSED: OnceLock<[Path; 8]> = OnceLock::new();
-    PARSED.get_or_init(|| std::array::from_fn(|i| Path::from_svg(WORDMARK_PATHS[i])))
-}
-
-/// The Censor ghost emblem painted on the first-launch splash instead of the old wordmark.
+/// The Censor ghost emblem painted on the first-launch splash.
 static SPLASH_LOGO: OnceLock<rune::Image> = OnceLock::new();
 
 fn splash_logo() -> &'static rune::Image {
@@ -72,12 +42,12 @@ fn splash_logo() -> &'static rune::Image {
     })
 }
 
-/// Stroke-draw progress sub-phase while [`State::Hydrating`] is active.
+/// Emblem reveal sub-phase while [`State::Hydrating`] is active.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DrawPhase {
-    /// Tracing the 8 wordmark paths from `0.0 -> 1.0` over `1000 ms ease-out`.
+    /// Waiting for onboarding or hydration while the emblem is revealed.
     Drawing,
-    /// Full static wordmark outline painted (`1.0`); waiting quietly for onboarding or 30 s timeout.
+    /// Emblem fully revealed; waiting quietly for onboarding or 30 s timeout.
     Complete,
 }
 
@@ -409,11 +379,9 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed
 }
 
-/// Computes the exact `[x, y, w, h]` of the New Session wordmark in `inner` view points, matching
-/// `draft.rs` (`48 + (0.25375 * panel_h - 48).max(0)`) and `features/egg/src/lib.rs::Geo::stage`
-/// (`78×14` whole-point pitch grid rounded inside `panel`) so the splash outline and New Session
-/// wordmark overlap with zero horizontal, vertical, or scale shift.
-fn wordmark_rect(s: &App, cx: &Cx<App>, safe: [f32; 4]) -> ([f32; 2], [f32; 4]) {
+/// Computes the `[x, y, w, h]` of the Censor ghost emblem on the first-launch splash in
+/// `inner` view points, centered in the content panel.
+fn splash_logo_rect(s: &App, cx: &Cx<App>, safe: [f32; 4]) -> ([f32; 2], [f32; 4]) {
     let (raw_w, raw_h) = cx.window_size();
     let win_w = (if raw_w > 0.0 { raw_w } else { 1280.0 } - safe[1] - safe[3]).max(0.0);
     let win_h = (if raw_h > 0.0 { raw_h } else { 800.0 } - safe[0] - safe[2]).max(0.0);
@@ -446,42 +414,11 @@ fn wordmark_rect(s: &App, cx: &Cx<App>, safe: [f32; 4]) -> ([f32; 2], [f32; 4]) 
         return (main, [0.0; 4]);
     }
     let pw = f64::from(panel_w);
-    let bw = 0.8 * (pw - 48.0).min(720.0);
-    let bh = bw * (f64::from(WORDMARK_VIEW_H) / f64::from(WORDMARK_VIEW_W));
-    let content = (pw - 48.0).min(880.0);
-    let bx = 24.0 + (pw - 48.0 - content) / 2.0 + (content - bw) / 2.0;
-    let by = f64::from(48.0 + (0.25375 * draft_h - 48.0).max(0.0));
-    let pitch = (bw / 78.0).round().max(3.0);
-    let stage_w = pitch * 78.0;
-    let stage_h = pitch * 14.0;
-    let stage_x = (bx + (bw - stage_w) / 2.0).round();
-    let stage_y = (by + (bh - stage_h) / 2.0).round();
-    (main, [panel_x + stage_x as f32, panel_y + stage_y as f32, stage_w as f32, stage_h as f32])
-}
-
-/// Builds the 8-path `234×42` outlined OpenCode wordmark trimmed to normalized `progress` (`0..=1`),
-/// matching SVG `pathLength="1"` (`wordmark.tsx:24-56`, `splash.css:1-14`) with a non-scaling `1.0`
-/// stroke (`Shape::view_box` preserves point stroke width).
-fn wordmark_shape(color: Color, progress: f32) -> Shape {
-    let paths = wordmark_paths();
-    let style = StrokeStyle::new().with_cap(LineCap::Butt).with_join(LineJoin::Miter);
-    let p = progress.clamp(0.0, 1.0);
-    if p <= 0.0 {
-        return Shape::new().view_box(WORDMARK_VIEW_W, WORDMARK_VIEW_H);
-    }
-    if p >= 1.0 {
-        let mut shape = Shape::with_capacity(15).view_box(WORDMARK_VIEW_W, WORDMARK_VIEW_H);
-        for path in paths {
-            shape = shape.stroke_path_styled(path, 1.0, &style, color);
-        }
-        return shape;
-    }
-    let mut combined = Shape::with_capacity(15).view_box(WORDMARK_VIEW_W, WORDMARK_VIEW_H);
-    for path in paths {
-        let letter = Shape::new().stroke_path_styled(path, 1.0, &style, color).drawn(p);
-        combined.ops.extend(letter.ops);
-    }
-    combined
+    let ph = f64::from(draft_h);
+    let size = 0.36 * pw.min(ph).min(320.0);
+    let x = ((pw - size) / 2.0).round();
+    let y = ((ph - size) / 2.0).round();
+    (main, [panel_x + x as f32, panel_y + y as f32, size as f32, size as f32])
 }
 
 /// Renders the full-window first-launch splash overlay while `Hydrating`, `FinishingDraw`, or
@@ -494,25 +431,25 @@ pub(super) fn view(s: &App, p: &Pal, cx: &Cx<App>, safe: [f32; 4], reduced_motio
         for _ in step(&mut state, Event::Activate { show: should_show(s), now, reduced_motion }) {}
         slot.state.set(state);
     }
-    let (draw_started, draw_done, opacity, fading) = match state {
+    let (opacity, fading) = match state {
         State::Booting | State::Revealed => return None,
-        State::Hydrating { started, draw } => {
+        State::Hydrating { .. } => {
             if should_reveal_immediately(s) {
                 for _ in step(&mut state, Event::RevealNow) {}
                 slot.state.set(state);
                 return None;
             }
-            (started, draw == DrawPhase::Complete, 1.0, false)
+            (1.0, false)
         }
-        State::FinishingDraw { draw_started, target_stamp } => {
+        State::FinishingDraw { target_stamp, .. } => {
             if should_abort_fade(s, target_stamp) || reduced_motion {
                 for _ in step(&mut state, Event::RevealNow) {}
                 slot.state.set(state);
                 return None;
             }
-            (draw_started, false, 1.0, false)
+            (1.0, false)
         }
-        State::Fading { draw_started, started, target_stamp } => {
+        State::Fading { started, target_stamp, .. } => {
             if should_abort_fade(s, target_stamp) || reduced_motion {
                 for _ in step(&mut state, Event::RevealNow) {}
                 slot.state.set(state);
@@ -520,26 +457,16 @@ pub(super) fn view(s: &App, p: &Pal, cx: &Cx<App>, safe: [f32; 4], reduced_motio
             }
             let t = (now.saturating_duration_since(started).as_secs_f32() / FADE_DURATION_SECS).clamp(0.0, 1.0);
             let opacity = (1.0 - Easing::EASE_OUT.eval(t)).clamp(0.0, 1.0);
-            (draw_started, true, opacity, true)
+            (opacity, true)
         }
-    };
-
-    let progress = if reduced_motion || draw_done {
-        1.0
-    } else {
-        let t = (now.saturating_duration_since(draw_started).as_secs_f32() * 1000.0 / DRAW_DURATION_MS)
-            .clamp(0.0, 1.0);
-        Easing::EASE_OUT.eval(t)
     };
 
     let c = super::chrome();
     let top_pad = c.top();
-    let (main, [mark_x, mark_y, mark_w, mark_h]) = wordmark_rect(s, cx, safe);
+    let (main, [mark_x, mark_y, mark_w, mark_h]) = splash_logo_rect(s, cx, safe);
 
-    let stroke = p.icon_faint.alpha(p.icon_faint.a * 0.5);
     let mark = (mark_w > 0.0 && mark_h > 0.0).then(|| {
-        // Match `main-content`'s `.paint_contained(main)` so fractional-DPI pixel snapping aligns
-        // the splash outline with `draft.rs` / `egg::view::wordmark` to 0 px.
+        // Paint the Censor emblem contained in the content panel.
         el().key("first-launch-splash-stage")
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .dir(Direction::Ltr)

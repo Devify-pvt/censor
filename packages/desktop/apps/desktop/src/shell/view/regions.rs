@@ -112,6 +112,11 @@ pub(super) fn draft_region(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
 }
 
 /// Top-level `Route::Automations` cached region.
+pub(super) fn plugins_region(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
+    let inputs = (shell_region_stamp(p), [panel_sz[0].to_bits(), panel_sz[1].to_bits()]);
+    rune::region_with("plugins-panel", inputs, || super::plugins::page(s, p, panel_sz))
+}
+
 pub(super) fn automations_region(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
     let inputs = (
         shell_region_stamp(p),

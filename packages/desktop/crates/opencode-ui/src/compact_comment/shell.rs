@@ -97,7 +97,7 @@ pub fn compact_action_shell(p: &Pal, cfg: CompactAction<'_>) -> (El, bool) {
         cfg.primary_label
     };
     let glyph = if cfg.sending {
-        rune_kit::Loader::new().size(16.0).build(&kit(p))
+        crate::style::activity_ring_sized(p, 16.0)
     } else if cfg.alternate {
         icon(&ic::ARROW_UP, 16.0).color(p.q.submit_text)
     } else {

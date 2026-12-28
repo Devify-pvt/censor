@@ -26,6 +26,8 @@ mod header_fit;
 pub(crate) mod home;
 pub(crate) mod location;
 pub(crate) mod location_card;
+pub(crate) mod plugins;
+pub(crate) mod plugins_link;
 pub(crate) mod move_recovery;
 mod narrow;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
@@ -50,7 +52,7 @@ mod window_slots;
 pub(crate) use chrome::*;
 pub(crate) use palette_sync::{WindowPalette, sync_window_palette};
 use regions::{
-    automations_region, draft_region, home_region, pin_to_main, project_servers_stamp,
+    automations_region, draft_region, home_region, pin_to_main, plugins_region, project_servers_stamp,
     settings_region, shell_region_stamp, sidebar_region,
 };
 pub(crate) use settings_window::window_title as settings_window_title;
@@ -267,7 +269,12 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     let has_safe = top + right + bottom + left > 0.0;
     let root = el().key("zoom");
     let root = if has_safe { root.pt(top).pr(right).pb(bottom).pl(left) } else { root };
-    let root = if p.bg_deep.a >= 1.0 || has_safe { root.fill(p.bg_deep) } else { root };
+    // The shell's visible ground is composer_fill (the sidebar/titlebar colour), not the
+    // deeper content ground: rounded workspace corners, right/bottom margins and slide-time
+    // corner wedges all expose this layer, so matching it prevents black corner triangles
+    // and black edge strips on every route.
+    let ground = opencode_ui::style::composer_fill(p);
+    let root = if ground.a >= 1.0 || has_safe { root.fill(ground) } else { root };
     // Arabic, Hebrew, Persian, Urdu… mirror the whole window, as Desktop's `dir` on the
     // document root does (`language.tsx:397`); the caption buttons Rune draws stay put.
     let root = root
@@ -509,18 +516,20 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // the side region's flight by layout in Desktop too, on whole device pixels. Under a phone's
     // side insets the frame reaches the screen's edge and the page (`panel`) sits inside them.
     let sw = opencode_ui::style::settled_software();
-    let side_attached = side_mounted && s.side_open() && !s.settings_open() && matches!(*s.route, Route::Session { .. });
-    let page_corners = if sb.narrow_bleed_x { [10.0, 10.0, 0.0, 0.0] } else if side_attached { [10.0, 0.0, 0.0, 10.0] } else { [10.0; 4] };
+    let page_corners = if sb.narrow_bleed_x { [10.0, 10.0, 0.0, 0.0] } else { [10.0; 4] };
     let surface = |frame: El| {
-        let frame = frame.grow(1.0).shrink().min_w(0.0).min_h(0.0).ml(if sb.narrow_bleed_x || s.sidebar_shown_w() > 0.0 { 0.0 } else { 8.0 }).mt(chrome().top())
-            .mr(if side_attached || s.narrow() { 0.0 } else { 8.0 }).mb(sb.panel_mb).fill(p.bg_deep);
-        // One curved black page: outer corner wedges fall back to the window's layer-1 ground
-        // without clipping the retained timeline.
-        let frame = frame.corners(page_corners).child(
-            el().key("page-corners").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .clip_soft(0.0).corners(page_corners).inert().a11y_hidden()
-                .outline(10.0, 0.0, opencode_ui::style::composer_fill(p)),
-        );
+        // The frame keeps exactly this geometry whether the side panel is open or closed: the
+        // side card overlays it at the same size instead of splitting the row.
+        let frame = frame.grow(1.0).shrink().min_w(0.0).min_h(0.0)
+            .ml(if sb.narrow_bleed_x || s.sidebar_shown_w() > 0.0 { 0.0 } else { 8.0 })
+            .mt(chrome().top())
+            .mr(if s.narrow() { 0.0 } else { 8.0 })
+            .mb(sb.panel_mb)
+            .fill(p.bg_deep);
+        // Clip the frame's own fill to the rounded page corners: without this the dark
+        // fill paints square corners and, with zoom's ground now matching the shell
+        // colour, the exposed wedge shows the shell ground instead of black.
+        let frame = frame.corners(page_corners).clip_corners(page_corners);
         if sw {
             let frame = frame.motion(Spring::NONE).motion_snaps();
             if switching { frame.raise() } else { frame }
@@ -575,6 +584,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
             ),
             Route::Home => home::connection(s, p),
             Route::Automations => automations_region(s, p, [panel_sz.0, panel_sz.1]),
+            Route::Plugins => plugins_region(s, p, [panel_sz.0, panel_sz.1]),
             Route::Session { id, .. } => session_page(s, p, id),
             Route::Draft(_) => draft_region(s, p, panel_sz),
             }
