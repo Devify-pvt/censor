@@ -10,12 +10,22 @@ const service = require("./service");
 
 const RESULTS_KEPT = 64;
 
+// Optional host services (`Process`, `Power`) are absent in the browser build, where the
+// Pairing page still loads and requests needing them report an error instead of failing setup.
+function optionalService(ctx, name) {
+    try {
+        return ctx.GetService(name) || null;
+    } catch {
+        return null;
+    }
+}
+
 module.exports = plugin.defineApp((ctx) => {
-    const Process = ctx.GetService("Process");
+    const Process = optionalService(ctx, "Process");
     const Store = ctx.GetService("Store");
     const Contracts = ctx.GetService("Contracts");
     const Console = ctx.GetService("Console");
-    const Power = ctx.GetService("Power");
+    const Power = optionalService(ctx, "Power");
 
     // Whether the display is kept awake, remembered across launches. Earlier versions saved it
     // as JSON text.
@@ -29,13 +39,14 @@ module.exports = plugin.defineApp((ctx) => {
 
     function publish() {
         const active = state.active;
-        const restarting = active != null && (active.step === "setting" || active.step === "starting");
+        const restarting = active != null && (active.step === "setting" || active.step === "starting" || active.step === "registering");
         provided = Contracts.Provide("pairing", {
             screenActive: lock != null,
             remote: typeof state.remote === "boolean" ? state.remote : null,
             restarting,
             enabling: restarting && active.request.enabled === true,
             restartEpoch: state.restartEpoch ?? 0,
+            deviceRegistrationAvailable: !!Process,
             results,
             request: (kind, payload) => request(kind, payload),
         });
@@ -65,6 +76,10 @@ module.exports = plugin.defineApp((ctx) => {
         if (lock) {
             return true;
         }
+        if (!Power || typeof Power.KeepAwake !== "function") {
+            Console.Error("[pairing] keep screen active is not available");
+            return false;
+        }
         try {
             lock = Power.KeepAwake("Keep screen active");
             return true;
@@ -82,20 +97,29 @@ module.exports = plugin.defineApp((ctx) => {
         } else {
             const attempt = effect.attempt;
             const args = effect.args;
+            if (!Process || typeof Process.RunAsync !== "function") {
+                dispatch({ type: "failed", attempt, message: "Remote access is not available in this app" });
+                return;
+            }
             task.spawn(async () => {
                 const all = ["service", ...args];
                 // The desktop host resolves bare "opencode" to the bundled/staged CLI and its service
                 // environment, matching Desktop's `ctx.cli` (`packages/gui-plugins/src/pairing/main.ts:76-81`).
-                const out = await Process.RunAsync({ program: "opencode", args: all, timeout: effect.timeout });
-                if (out.ok) {
-                    dispatch({ type: "succeeded", attempt, stdout: (out.stdout || "").trim() });
-                    return;
+                try {
+                    const out = await Process.RunAsync({ program: "opencode", args: all, timeout: effect.timeout });
+                    if (out.ok) {
+                        dispatch({ type: "succeeded", attempt, stdout: (out.stdout || "").trim() });
+                        return;
+                    }
+                    const message = out.error || (out.timedOut ? "timed out" : `exit code ${out.code}`);
+                    Console.Error(
+                        `[pairing] service command failed: ${args.join(" ")}: ${message} ${(out.stderr || "").trim()}`
+                    );
+                    dispatch({ type: "failed", attempt, message });
+                } catch (err) {
+                    Console.Error(`[pairing] service command failed: ${args.join(" ")}: ${err}`);
+                    dispatch({ type: "failed", attempt, message: String(err) });
                 }
-                const message = out.error || (out.timedOut ? "timed out" : `exit code ${out.code}`);
-                Console.Error(
-                    `[pairing] service command failed: ${args.join(" ")}: ${message} ${(out.stderr || "").trim()}`
-                );
-                dispatch({ type: "failed", attempt, message });
             });
         }
     }
@@ -137,6 +161,9 @@ module.exports = plugin.defineApp((ctx) => {
                     restart: payload.restart === true,
                 },
             });
+        } else if (kind === "registerRemoteDevice") {
+            const code = typeof payload?.code === "string" ? payload.code.trim() : "";
+            dispatch({ type: "requested", call, request: { kind: "register-device", code } });
         } else if (kind === "setScreen") {
             const enabled = payload.enabled === true;
             if (hold(enabled)) {

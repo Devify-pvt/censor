@@ -17,6 +17,7 @@ import { ServiceConfig } from "./services/service-config"
 import { RetainedImage } from "./services/retained-image"
 import { ServiceRegistration } from "./services/service-registration"
 import { RemoteTunnel } from "./services/remote-tunnel"
+import { keepRemoteDeviceAlive, startRemoteGateway } from "./services/remote-gateway"
 import { WebUi } from "./services/web-ui"
 import { databasePath } from "./database-path"
 
@@ -216,13 +217,31 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
           bound === "0.0.0.0" || bound === "::"
             ? `127.0.0.1:${server.address.port}`
             : NetAddress.formatInet(server.address)
+        let tunnelTarget = target
+        if (config.remoteDevice !== undefined) {
+          // The tunnel reaches the local server through a loopback gateway that validates the
+          // browser remote access token and swaps it for the local server password.
+          const gateway = yield* Effect.acquireRelease(
+            startRemoteGateway({ target, password, device: config.remoteDevice }),
+            (created) => Effect.promise(() => created.close()),
+          )
+          tunnelTarget = `127.0.0.1:${gateway.port}`
+        }
+        if (config.remoteDevice !== undefined) {
+          yield* Effect.forkScoped(
+            keepRemoteDeviceAlive({
+              device: config.remoteDevice,
+              tunnelUrl: () => remote.urls[0],
+            }),
+          )
+        }
         const denied = yield* server.remoteAccessDenied
         yield* denied !== undefined
           ? Effect.logError(`${denied}; not starting the remote access tunnel`)
           : Effect.forkScoped(
               RemoteTunnel.run({
                 route: config.remote.route,
-                target,
+                target: tunnelTarget,
                 onURL: (url) => {
                   remote.urls = url === undefined ? [] : [url]
                 },

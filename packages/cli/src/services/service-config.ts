@@ -6,6 +6,7 @@ import { OpenCode } from "@opencode/client/promise"
 import { Effect, FileSystem, Option, Result, Schedule, Schema } from "effect"
 import { randomBytes } from "crypto"
 import path from "path"
+import { hostname } from "node:os"
 import { selfCommand } from "../util/process"
 import { RemoteTunnel } from "./remote-tunnel"
 
@@ -21,6 +22,8 @@ export const Info = Schema.Struct({
   // Set once the user has accepted exposing the service to the internet, or had remote access on before, so turning
   // remote access off and on again does not ask a second time.
   remoteAccepted: Schema.optional(Schema.Literal(true)),
+  // Local agent identity; its secret is never returned by service get.
+  remoteDevice: Schema.optional(Schema.Struct({ id: Schema.String, secret: Schema.String })),
   hostname: Schema.optional(Schema.String),
   port: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(65_535))),
   password: Schema.optional(Schema.String),
@@ -247,6 +250,39 @@ export const acceptRemote = Effect.fn("cli.service-config.accept-remote")(functi
   yield* write({ ...(yield* read()), remoteAccepted: true })
 })
 
+export const registerRemoteDevice = Effect.fn("cli.service-config.register-remote-device")(function* (code: string) {
+  if (!/^[A-Za-z0-9_-]{22}$/.test(code)) return yield* Effect.fail(new Error("Invalid or expired Censor device pairing code"))
+  const registration = yield* Effect.tryPromise({
+    try: () =>
+      fetch("https://us-central1-censor-ide.cloudfunctions.net/claimRemotePairingCode", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ data: { code, name: hostname(), platform: process.platform } }),
+        signal: AbortSignal.timeout(15_000),
+      }).then(async (response) => {
+        const body = (await response.json().catch(() => null)) as
+          | { result?: { deviceId?: unknown; deviceSecret?: unknown }; error?: { message?: string } }
+          | null
+        const id = body?.result?.deviceId
+        const secret = body?.result?.deviceSecret
+        if (!response.ok || typeof id !== "string" || typeof secret !== "string") {
+          throw new Error(body?.error?.message ?? "Censor device pairing failed")
+        }
+        if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[A-Za-z0-9_-]{43}$/.test(secret)) {
+          throw new Error("Censor returned invalid device credentials")
+        }
+        return { id, secret }
+      }),
+    catch: () => new Error("Could not reach Censor device registration; check your connection and try again"),
+  })
+  yield* write({ ...(yield* read()), remoteDevice: registration })
+})
+
+export const unregisterRemoteDevice = Effect.fn("cli.service-config.unregister-remote-device")(function* () {
+  const { remoteDevice: _removed, ...next } = yield* read()
+  yield* write(next)
+})
+
 // Disabling forgets the address, so enabling again issues a new unguessable one. Having had it on counts as
 // accepting remote access.
 const disableRemote = Effect.fnUntraced(function* () {
@@ -265,7 +301,7 @@ export const remote = Effect.fn("cli.service-config.remote")(function* () {
 
 export const get = Effect.fn("cli.service-config.get")(function* (key?: string, name?: string) {
   if (key === undefined) {
-    const { password: _password, ...safe } = yield* read()
+    const { password: _password, remoteDevice: _remoteDevice, ...safe } = yield* read()
     // The route is as sensitive as the password: it is the unguessable half of the remote address.
     return JSON.stringify(safe.remote === undefined ? safe : { ...safe, remote: {} }, null, 2)
   }

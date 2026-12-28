@@ -1,4 +1,4 @@
-// Single strict-CSP boot module for OpenCode Web (Rune):
+// Single strict-CSP boot module for Censor Web (Rune):
 // 1. Trailing-slash mount normalization & immediate URL credential stripping (before any storage/UI/locale work).
 // 2. Guarded storage access (works in-memory when localStorage/sessionStorage are disabled).
 // 3. Single validated server target shared with Rust (`app.start(server, token)`).
@@ -178,6 +178,27 @@ const writeJson = (kind, key, value) => {
   if (value && Object.keys(value).length) safeSetItem(kind, key, JSON.stringify(value));
   else safeRemoveItem(kind, key);
 };
+const REMOTE_HANDOFF_KEY = 'censor.remote-access.handoff';
+const REMOTE_TICKET_RE = /^[A-Za-z0-9_-]{43}$/;
+function takeRemoteAccessHandoff(server) {
+  const deviceId = params.get('remote')?.trim();
+  if (!deviceId) return null;
+  const raw = safeGetItem('sessionStorage', REMOTE_HANDOFF_KEY);
+  safeRemoveItem('sessionStorage', REMOTE_HANDOFF_KEY);
+  const cleanUrl = new URL(location.href);
+  cleanUrl.searchParams.delete('remote');
+  try { history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash); } catch {}
+  if (!raw || !server || !/^[0-9a-f-]{36}$/i.test(deviceId)) return null;
+  try {
+    const handoff = JSON.parse(raw);
+    if (handoff?.deviceId !== deviceId || normalizeServerBase(handoff.server) !== normalizeServerBase(server)) return null;
+    if (typeof handoff.token !== 'string' || !REMOTE_TICKET_RE.test(handoff.token)) return null;
+    if (typeof handoff.expiresAt !== 'string' || Date.parse(handoff.expiresAt) <= Date.now()) return null;
+    return handoff.token;
+  } catch {
+    return null;
+  }
+}
 
 const parseUrl = (input, base) => { try { return base === undefined ? new URL(input) : new URL(input, base); } catch { return null; } };
 const normalizeBase = at => (at ?? '').trim().replace(/\/+$/, '');
@@ -198,6 +219,53 @@ const authOf = pw => pw?.trim() ? `Basic ${btoa(String.fromCharCode(...new TextE
 
 // Single server target resolution shared by boot and Rust: reject malformed or conflicting
 // explicit `?server=` values instead of silently falling back to the mount base.
+
+
+
+const LOCAL_SERVER_CANDIDATES = [
+  'http://127.0.0.1:4096',
+  'http://localhost:4096',
+  'http://127.0.0.1:28894',
+  'http://127.0.0.1:28895',
+  'http://127.0.0.1:4097',
+  'http://localhost:4097',
+];
+async function isOpenCodeServer(base) {
+  const url = base + '/api/info';
+  try {
+    const response = await fetch(url, {
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(900),
+    });
+    if (response.type === 'opaqueredirect' || response.redirected) return false;
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (!isJsonContentType(contentType)) return false;
+    const result = await readBoundedBody(response, url, 65536);
+    if (result.exceeded) return false;
+    const body = JSON.parse(new TextDecoder().decode(result.body));
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
+    if (response.status === 200) {
+      return typeof body.version === 'string'
+        && Number.isInteger(body.pid) && body.pid >= 0
+        && Array.isArray(body.urls)
+        && typeof body.paths?.tmp === 'string';
+    }
+    return (response.status === 401 && body._tag === 'UnauthorizedError')
+      || (response.status === 403 && body._tag === 'ForbiddenError');
+  } catch {
+    return false;
+  }
+}
+async function discoverLocalServer() {
+  const results = await Promise.all(LOCAL_SERVER_CANDIDATES.map(async base =>
+    await isOpenCodeServer(base) ? base : null
+  ));
+  // Probe concurrently to cap cold-start discovery at the slowest candidate timeout, not six in series.
+  return results.find(Boolean) ?? null;
+}
 function resolvePageServer() {
   if (isPlayground) return { kind: 'playground', url: null, explicit: false };
   const rawServers = params.getAll('server');
@@ -1457,7 +1525,7 @@ window.addEventListener('runepanic', event => {
   const card = document.createElement('div');
   card.className = 'panic-card';
   const heading = document.createElement('h2');
-  heading.textContent = 'OpenCode ran into a problem';
+  heading.textContent = 'Censor ran into a problem';
   heading.style.cssText = 'margin:0 0 8px;font-size:14px;font-weight:600;color:var(--fg);';
   const body = document.createElement('p');
   body.textContent = 'Reload this tab to continue. Unsaved changes from the last few seconds may need to be re-entered.';
@@ -1482,7 +1550,9 @@ window.addEventListener('runepanic', event => {
 // ── Main boot sequence ───────────────────────────────────────────────────────────────────────
 if (!needsSlash) {
   const target = resolvePageServer();
-  const pageServer = target.kind === 'ok' ? target.url : null;
+  let pageServer = target.kind === 'ok' ? target.url : null;
+  const remoteRequested = params.has('remote');
+  const remoteHandoff = takeRemoteAccessHandoff(pageServer);
   pageServerKey = pageServer ? serverKey(pageServer) : '';
   let authState = { kind: 'none', server: pageServerKey };
   const dispatchAuth = event => {
@@ -1574,16 +1644,35 @@ if (!needsSlash) {
     compiledWasm.catch(() => {});
     startWarming(compiledWasm);
 
+    if (!isPlayground && target.kind === 'ok' && !target.explicit) {
+      const [mountedServer, discovered] = await Promise.all([
+        pageServer ? isOpenCodeServer(pageServer) : false,
+        discoverLocalServer(),
+      ]);
+      if (!mountedServer) {
+        pageServer = discovered;
+        pageServerKey = pageServer ? serverKey(pageServer) : '';
+      }
+      authState = { kind: 'none', server: pageServerKey };
+    }
     let token = null;
     if (!isPlayground && pageServer) {
-      const stored = readStoredToken(pageServer);
+      const stored = remoteRequested ? null : readStoredToken(pageServer);
       let candidate = null;
-      if (initialUrlAuth.pairCode) {
-        const redeemed = await redeemPairingCode(pageServer, initialUrlAuth.pairCode);
+      if (remoteHandoff) {
+        candidate = remoteHandoff;
+      } else if (initialUrlAuth.pairCode) {
+        const bases = [pageServer, location.origin].filter((v, i, a) => typeof v === 'string' && v && a.indexOf(v) === i);
+        let redeemed = { kind: 'notServer' };
+        for (const base of bases) {
+          redeemed = await redeemPairingCode(base, initialUrlAuth.pairCode);
+          if (redeemed.kind === 'ok' || redeemed.kind === 'expired' || redeemed.kind === 'forbidden') break;
+        }
         if (redeemed.kind === 'ok') {
           candidate = redeemed.token;
         } else {
           window.opencodeInitialPairError = redeemed.kind;
+          console.error('[opencode] pairing redeem failed:', redeemed.kind);
         }
       } else if (initialUrlAuth.directToken) {
         candidate = initialUrlAuth.directToken;

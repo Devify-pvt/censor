@@ -48,7 +48,12 @@ let terminated = false
 // key; keep values out of the logged arguments. Flags and their values may come first, so find the pair anywhere.
 const args = process.argv.slice(2)
 const set = args.findIndex((arg, index) => arg === "service" && args[index + 1] === "set")
-const kept = set === -1 ? args.length : set + (args[set + 2] === "env" ? 4 : 3)
+const register = args.findIndex((arg, index) => arg === "service" && args[index + 1] === "register")
+const kept = set !== -1
+  ? set + (args[set + 2] === "env" ? 4 : 3)
+  : register !== -1
+    ? register + 2
+    : args.length
 const loggedArgs = args.map((arg, index) => (index < kept ? arg : "<redacted>"))
 
 const Handlers = Runtime.handlers(Commands, {
@@ -105,6 +110,9 @@ const Handlers = Runtime.handlers(Commands, {
   },
   service: {
     start: () => import("./commands/handlers/service/start"),
+    register: () => import("./commands/handlers/service/register"),
+    unregister: () => import("./commands/handlers/service/unregister"),
+    autostart: () => import("./commands/handlers/service/autostart"),
     restart: () => import("./commands/handlers/service/restart"),
     status: () => import("./commands/handlers/service/status"),
     stop: () => import("./commands/handlers/service/stop"),

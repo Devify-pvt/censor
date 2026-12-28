@@ -53,6 +53,15 @@ function advance(s, effects) {
             service.READ_TIMEOUT,
             effects
         );
+    } else if (request.kind === "register-device") {
+        s.restartEpoch += 1;
+        exec(
+            s,
+            { attempt: 0, call: head.call, request, step: "registering" },
+            ["register", request.code],
+            service.START_TIMEOUT,
+            effects
+        );
     } else if (request.restart) {
         beginSetting(s, head.call, request, effects);
     } else {
@@ -132,6 +141,8 @@ service.step = function (state, e) {
             effects
         );
         return effects;
+    } else if (active.step === "registering") {
+        return advance(state, [{ type: "resolve", call: active.call, value: true }]);
     }
     state.remote = request.enabled;
     state.restartEpoch += 1;

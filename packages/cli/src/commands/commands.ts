@@ -524,6 +524,15 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       commands: [
         Spec.make("start", { description: "Start the background server" }),
         Spec.make("restart", { description: "Restart the background server" }),
+        Spec.make("register", {
+          description: "Register this Desktop with a one-time Censor account pairing code",
+          params: { code: Argument.String("code").pipe(Argument.withDescription("One-time code from Censor Web > Devices")) },
+        }),
+        Spec.make("unregister", { description: "Remove this Desktop's remote device registration" }),
+        Spec.make("autostart", {
+          description: "Manage automatic startup of the local agent on Windows",
+          params: { mode: Argument.String("mode").pipe(Argument.withDescription("on, off, or status")) },
+        }),
         Spec.make("status", { description: "Show background server status" }),
         Spec.make("stop", { description: "Stop the background server" }),
         Spec.make("get", {

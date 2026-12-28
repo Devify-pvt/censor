@@ -133,9 +133,14 @@ module.exports = plugin.defineWindow((ctx) => {
     // Persists the custom HTTPS pairing address across sessions (`index.ts:8-9`, `opencode#67733`).
     const addressStore = Store.Value("address", { url: null });
     const addressEditor = ctx.CreateEditor("");
+    const deviceCodeEditor = ctx.CreateEditor("");
     let editing = false;
     let invalid = false;
     let lastKind = "";
+    let deviceRegisterSeq = 0;
+    let deviceRegisterAttempt = null;
+    let deviceRegisterError = null;
+    let deviceRegisterResult = null;
 
     function savedAddress() {
         const v = addressStore.Get();
@@ -819,6 +824,44 @@ module.exports = plugin.defineWindow((ctx) => {
                 )
             );
         }
+        const a = api();
+        if (a && a.deviceRegistrationAvailable) {
+            rows.push(
+                ui.settingsRow(
+                    {
+                        id: "settings-register-device",
+                        title: I18n.T("register.title"),
+                        description: I18n.T("register.description")
+                    },
+                    ui.col({ w: "full", gap: 8 }, [
+                        ui.field({
+                            key: "pairing-device-code",
+                            editor: deviceCodeEditor,
+                            w: "full",
+                            dir: "ltr",
+                            size: "large",
+                            label: I18n.T("register.label"),
+                            placeholder: I18n.T("register.placeholder"),
+                            onSubmit: submitRegisterDevice
+                        }),
+                        ui.button({
+                            key: "pairing-register-submit",
+                            text: I18n.T("register.submit"),
+                            variant: "neutral",
+                            disabled: deviceRegisterAttempt != null,
+                            onPress: submitRegisterDevice
+                        })
+                    ])
+                )
+            );
+            if (deviceRegisterAttempt != null) {
+                rows.push(ui.text(I18n.T("register.pending"), { size: 12, weight: "regular", lineHeight: 16, color: "text-muted", wrap: true }));
+            } else if (deviceRegisterError) {
+                rows.push(ui.text(deviceRegisterError, ALERT));
+            } else if (deviceRegisterResult) {
+                rows.push(ui.text(I18n.T("register.success"), { size: 12, weight: "regular", lineHeight: 16, color: "text-muted", wrap: true }));
+            }
+        }
         const section = [ui.settingsList({ key: "pairing-list" }, rows)];
         if (view.remoteError) {
             section.push(ui.text(I18n.T("remote.error"), ALERT));
@@ -892,6 +935,42 @@ module.exports = plugin.defineWindow((ctx) => {
         invalid = false;
         dispatchCopy({ type: "reset" });
         dispatch({ type: "address.saved", address: parsed.address });
+    }
+
+    const PAIRING_CODE_RE = /^[A-Za-z0-9_-]{22}$/;
+
+    function submitRegisterDevice() {
+        const a = api();
+        if (!a || !a.deviceRegistrationAvailable) {
+            deviceRegisterError = I18n.T("register.unavailable");
+            deviceRegisterResult = null;
+            rev.Fire();
+            return;
+        }
+        const code = deviceCodeEditor.Text().trim();
+        if (!PAIRING_CODE_RE.test(code)) {
+            deviceRegisterError = I18n.T("register.invalid");
+            deviceRegisterResult = null;
+            rev.Fire();
+            return;
+        }
+        if (deviceRegisterAttempt != null) {
+            return;
+        }
+        deviceRegisterError = null;
+        deviceRegisterResult = null;
+        const attempt = (deviceRegisterAttempt = ++deviceRegisterSeq);
+        ask(attempt, "registerRemoteDevice", { code }, (r) => {
+            deviceRegisterAttempt = null;
+            if (r && r.error) {
+                deviceRegisterError = I18n.T("register.failed") + " " + String(r.error);
+            } else {
+                deviceRegisterResult = "ok";
+                deviceCodeEditor.SetText("");
+            }
+            rev.Fire();
+        });
+        rev.Fire();
     }
 
     function dialogBody(v) {
