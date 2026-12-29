@@ -119,8 +119,19 @@ function installed(env) {
     if (s.installed.items.length === 0) {
         return ui.col(EMPTY, [ui.text(env.I18n.T("empty.installed"), TITLE), ui.text(env.I18n.T("empty.installed.hint"), MUTED)]);
     }
+    const q = String(env.state.query || "").trim().toLowerCase();
+    const items = q
+        ? s.installed.items.filter((item) => {
+              const plugin = item.plugin || {};
+              return [plugin.id, plugin.name, plugin.description, item.lifecycle]
+                  .some((value) => String(value || "").toLowerCase().includes(q));
+          })
+        : s.installed.items;
+    if (items.length === 0) {
+        return ui.col(EMPTY, [ui.text(env.I18n.T("marketplace.empty"), TITLE), ui.text(env.I18n.T("marketplace.empty.hint"), MUTED)]);
+    }
     const rows = [];
-    s.installed.items.forEach((item, i) => {
+    items.forEach((item, i) => {
         if (i > 0) rows.push(ui.box({ ...RULE, key: `rule-${i}` }));
         rows.push(installedRow(env, item, i));
     });
@@ -230,7 +241,9 @@ function marketplace(env) {
         ),
     ];
     return ui.col({ w: "full", gap: 12, shrink: true, minW: 0 }, [
-        ui.row({ w: "full", gap: 6, shrink: true, minW: 0, wrap: true }, chips),
+        s.catalog.items.length > 1
+            ? ui.row({ w: "full", gap: 6, shrink: true, minW: 0, wrap: true }, chips)
+            : null,
         catalog(env),
     ]);
 }
@@ -276,6 +289,13 @@ const PLUGIN_ICONS = Object.freeze({
 });
 
 function logo(item) {
+    // The catalog's GitHub CDN icon is hardcoded white; the built-in vector mark
+    // resolves its color from the active theme so it stays visible in light and dark.
+    if (item.id === "github") {
+        return ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "surface-1" }, [
+            ui.icon("github", { size: 22, color: "text-chrome" }),
+        ]);
+    }
     const src = typeof item.icon === "string" && /^https?:\/\//.test(item.icon)
         ? item.icon
         : typeof item.logo === "string" && /^https?:\/\//.test(item.logo)
@@ -535,6 +555,25 @@ function githubDisconnected(env) {
         ]),
         connecting ? ui.text(env.I18n.T("github.waiting"), MUTED) : null,
         oauthError ? ui.text(String(oauthError), DANGER) : null,
+        connecting
+            ? null
+            : ui.col({ w: "full", gap: 6 }, [
+                  ui.text(env.I18n.T("github.token.title"), MUTED),
+                  ui.field({
+                      key: "github-token-field",
+                      editor: env.githubTokenEditor,
+                      placeholder: env.I18n.T("github.token.placeholder"),
+                      secure: true,
+                      onSubmit: () => env.connectGithubWithToken(),
+                  }),
+                  ui.button({
+                      key: "github-token-connect",
+                      text: env.I18n.T("github.token.connect"),
+                      variant: "ghost-muted",
+                      size: "small",
+                      onPress: () => env.connectGithubWithToken(),
+                  }),
+              ]),
     ]);
 }
 
@@ -1041,7 +1080,17 @@ function publishers(env) {
     if (s.items.length === 0) {
         return ui.col(EMPTY, [ui.text(env.I18n.T("publishers.empty"), TITLE), ui.text(env.I18n.T("publishers.empty.hint"), MUTED)]);
     }
-    return ui.col({ w: "full" }, s.items.map((key, i) => publisherRow(env, key, i)));
+    const q = String(env.state.query || "").trim().toLowerCase();
+    const items = q
+        ? s.items.filter((key) =>
+              [key.publisherID, key.publisherName, key.source, key.fingerprint]
+                  .some((value) => String(value || "").toLowerCase().includes(q)),
+          )
+        : s.items;
+    if (items.length === 0) {
+        return ui.col(EMPTY, [ui.text(env.I18n.T("marketplace.empty"), TITLE), ui.text(env.I18n.T("marketplace.empty.hint"), MUTED)]);
+    }
+    return ui.col({ w: "full" }, items.map((key, i) => publisherRow(env, key, i)));
 }
 
 function publisherRow(env, key, i) {

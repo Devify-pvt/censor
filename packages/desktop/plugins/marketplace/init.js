@@ -38,6 +38,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const search = ctx.CreateEditor("");
     const linkCode = ctx.CreateEditor("");
     const githubSearch = ctx.CreateEditor("");
+    const githubToken = ctx.CreateEditor("");
     const issueTitle = ctx.CreateEditor("");
     const issueBody = ctx.CreateEditor("");
     const commentBody = ctx.CreateEditor("");
@@ -52,7 +53,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let githubRepoResourceGeneration = 0;
     let githubOauthGeneration = 0;
     let rawCatalog = null;
-    let githubToken = null;
+    let githubTokenValue = null;
 
     const accountStore = Store && Store.Value ? Store.Value(ACCOUNT_STORE_KEY, null) : null;
     const savedAccount = accountStore && accountStore.Get ? accountStore.Get() : null;
@@ -218,10 +219,10 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     async function ensureGithubToken() {
-        if (githubToken) return githubToken;
+        if (githubTokenValue) return githubTokenValue;
         const stored = await secretGet(GITHUB_SECRET_KEYS.token);
-        if (stored) githubToken = stored;
-        return githubToken;
+        if (stored) githubTokenValue = stored;
+        return githubTokenValue;
     }
 
     async function githubFetch(method, path, body, accept) {
@@ -287,7 +288,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 fire();
                 return;
             }
-            githubToken = token;
+            githubTokenValue = token;
             const login = await secretGet(GITHUB_SECRET_KEYS.login);
             state.github.status = "connected";
             state.github.login = login || null;
@@ -341,7 +342,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 }
                 const token = await secretGet(GITHUB_SECRET_KEYS.token);
                 if (token) {
-                    githubToken = token;
+                    githubTokenValue = token;
                     const login = await secretGet(GITHUB_SECRET_KEYS.login);
                     state.github.status = "connected";
                     state.github.login = login || null;
@@ -373,15 +374,53 @@ module.exports = plugin.defineWindow((ctx) => {
             await secretDelete(GITHUB_SECRET_KEYS.login);
             await secretDelete(GITHUB_SECRET_KEYS.state);
             await secretDelete(GITHUB_SECRET_KEYS.error);
-            githubToken = null;
+            githubTokenValue = null;
             state.github = emptyGithub();
             state.github.status = "disconnected";
             fire();
         });
     }
 
+    function connectGithubWithToken() {
+        if (state.github.oauth.status === "connecting") return;
+        const raw = textOf(githubToken).trim();
+        if (!raw) {
+            state.github.oauth = { status: "failed", error: I18n.T("github.token.required") };
+            fire();
+            return;
+        }
+        githubOauthGeneration++;
+        state.github.oauth = { status: "connecting", error: null };
+        state.github.error = null;
+        fire();
+        task.spawn(async () => {
+            try {
+                const account = await githubRequest(raw, "GET", "/user");
+                const login = account && account.login ? String(account.login) : "";
+                if (!login) throw new Error(I18n.T("github.token.invalid"));
+                if (!await secretSet(GITHUB_SECRET_KEYS.token, raw)) {
+                    throw new Error(I18n.T("github.token.saveFailed"));
+                }
+                await secretSet(GITHUB_SECRET_KEYS.login, login);
+                await secretDelete(GITHUB_SECRET_KEYS.error);
+                await secretDelete(GITHUB_SECRET_KEYS.state);
+                setText(githubToken, "");
+                githubTokenValue = raw;
+                state.github.status = "connected";
+                state.github.login = login;
+                state.github.error = null;
+                state.github.oauth = { status: "idle", error: null };
+                fire();
+                refreshGithubRepos();
+            } catch (error) {
+                state.github.oauth = { status: "failed", error: message(error) };
+                fire();
+            }
+        });
+    }
+
     function refreshGithubRepos() {
-        if (!githubToken) return;
+        if (!githubTokenValue) return;
         const gen = ++githubReposGeneration;
         state.github.repos.status = "loading";
         state.github.repos.error = null;
@@ -389,7 +428,7 @@ module.exports = plugin.defineWindow((ctx) => {
         task.spawn(async () => {
             try {
                 const items = await githubRequest(
-                    githubToken,
+                    githubTokenValue,
                     "GET",
                     "/user/repos?per_page=100&affiliation=owner,collaborator,organization_member&sort=updated",
                 );
@@ -444,7 +483,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function loadGithubRepo() {
         const sel = state.github.selected;
-        if (!sel || !githubToken) return;
+        if (!sel || !githubTokenValue) return;
         const gen = ++githubRepoResourceGeneration;
         const current = sel;
         current.status = "loading";
@@ -457,7 +496,7 @@ module.exports = plugin.defineWindow((ctx) => {
         else path = `/repos/${current.fullName}/actions/workflows?per_page=100`;
         task.spawn(async () => {
             try {
-                const data = await githubRequest(githubToken, "GET", path);
+                const data = await githubRequest(githubTokenValue, "GET", path);
                 if (gen !== githubRepoResourceGeneration || state.github.selected !== current) return;
                 let items = Array.isArray(data) ? data : data && Array.isArray(data.workflows) ? data.workflows : [];
                 if (current.tab === "issues") items = items.filter((item) => !item.pull_request);
@@ -605,16 +644,16 @@ module.exports = plugin.defineWindow((ctx) => {
         const bundledEntries = Array.isArray(bundled && bundled.entries) ? bundled.entries : [];
         const seen = new Set();
         const entries = [];
-        // Show integrated (non-bundled) plugins only.
+        // Show only the GitHub integration in Marketplace.
         for (const entry of webEntries) {
             const n = normalizeEntry(entry);
-            if (!n || n.bundled || seen.has(n.id)) continue;
+            if (!n || n.bundled || n.id !== "github" || seen.has(n.id)) continue;
             seen.add(n.id);
             entries.push(n);
         }
         for (const entry of bundledEntries) {
             const n = normalizeEntry(entry);
-            if (!n || n.bundled || seen.has(n.id)) continue;
+            if (!n || n.bundled || n.id !== "github" || seen.has(n.id)) continue;
             seen.add(n.id);
             entries.push({ ...n });
         }
@@ -645,7 +684,19 @@ module.exports = plugin.defineWindow((ctx) => {
             const desc = String(p.description || p.tagline || "").toLowerCase();
             const id = String(p.id || "").toLowerCase();
             const pub = String((p.publisher && p.publisher.name) || p.publisherName || p.publisher || "").toLowerCase();
-            return name.includes(q) || desc.includes(q) || id.includes(q) || pub.includes(q);
+            const cat = String(p.category || "").toLowerCase();
+            const scopes = (Array.isArray(p.linkScopes) ? p.linkScopes : [])
+                .map((s) => `${s.title || ""} ${s.detail || ""}`.toLowerCase())
+                .join(" ");
+            return (
+                name.includes(q) ||
+                desc.includes(q) ||
+                id.includes(q) ||
+                pub.includes(q) ||
+                cat.includes(q) ||
+                scopes.includes(q) ||
+                (p.linkable && ("integration integrations connect linked".includes(q) || q.includes("integration")))
+            );
         });
         return { items, categories };
     }
@@ -953,10 +1004,13 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     search.Changed.Connect((text) => {
-        state.query = text;
+        state.query = typeof text === "string" ? text : search.Text();
+        fire();
         if (state.tab === "marketplace") refreshCatalog();
     });
-    search.Submitted.Connect(() => {
+    search.Submitted.Connect((text) => {
+        state.query = typeof text === "string" ? text : search.Text();
+        fire();
         if (state.tab === "marketplace") refreshCatalog();
     });
     githubSearch.Changed.Connect((text) => {
@@ -1418,6 +1472,8 @@ module.exports = plugin.defineWindow((ctx) => {
         installedOf,
         connectGithub,
         cancelGithubConnect,
+        githubTokenEditor: githubToken,
+        connectGithubWithToken,
         disconnectGithub,
         refreshGithubRepos,
         openGithubRepo,
@@ -1439,7 +1495,7 @@ module.exports = plugin.defineWindow((ctx) => {
         title: I18n.T("title"),
         size: "fullscreen",
         render: (v) => {
-            const version = `${changed.Version()}|${state.tab}|${state.account.status}|${state.installed.status}|${state.installed.items.length}|${state.catalog.status}|${state.catalog.items.length}|${state.packages.status}|${state.packages.items.length}|${state.publishers.status}|${state.publishers.items.length}|${state.detailsStatus}|${Theme.Current().id}|${I18n.Locale().id}`;
+            const version = `${changed.Version()}|${search.Version()}|${state.query}|${state.tab}|${state.account.status}|${state.installed.status}|${state.installed.items.length}|${state.catalog.status}|${state.catalog.items.length}|${state.packages.status}|${state.packages.items.length}|${state.publishers.status}|${state.publishers.items.length}|${state.detailsStatus}|${Theme.Current().id}|${I18n.Locale().id}`;
             return v.Memo("plugins-dialog", version, () => getView().render(env, v));
         },
     });

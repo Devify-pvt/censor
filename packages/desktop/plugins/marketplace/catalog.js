@@ -41,7 +41,6 @@ module.exports = {
       "contract": "1.0",
       "description": "Connect repositories, pull requests, issues, and workflows with Censor.",
       "category": "git-version-control",
-      "icon": "https://cdn.simpleicons.org/github/ffffff",
       "oauth": {
         "provider": "github",
         "scopes": [

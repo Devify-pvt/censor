@@ -79,7 +79,7 @@
   "github.connected": "Connected",
   "github.description": "Connect your GitHub account to browse repositories, branches, issues, pull requests and workflows, and make changes from Censor.",
   "github.connect.title": "Connect GitHub",
-  "github.connect.hint": "Sign in with GitHub on the Censor website. Censor stores the authorized token in the operating system credential store.",
+  "github.connect.hint": "Sign in with GitHub on the Censor website, or connect with a GitHub access token. The token is stored in the operating system credential store.",
   "github.connecting": "Waiting for GitHub…",
   "github.connect": "Connect GitHub",
   "github.waiting": "Finish signing in on the Censor website. This window updates automatically when GitHub is connected.",
@@ -130,5 +130,11 @@
   "github.issue.comment": "Comment",
   "github.issue.comments": "{{count}} comments",
   "github.issue.commentPlaceholder": "Write a comment",
-  "github.issue.commentSend": "Comment"
+  "github.issue.commentSend": "Comment",
+  "github.token.title": "Or connect with a GitHub personal access token",
+  "github.token.placeholder": "ghp_… or github_pat_…",
+  "github.token.connect": "Connect with token",
+  "github.token.required": "Paste a GitHub access token first.",
+  "github.token.invalid": "GitHub did not recognize this access token.",
+  "github.token.saveFailed": "Could not save the GitHub credential securely"
 }

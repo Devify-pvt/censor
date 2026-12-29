@@ -216,7 +216,7 @@ fn exchange_and_verify(code: &str, store: &Store) -> Result<String, String> {
         .trim()
         .to_owned();
     if token.is_empty() {
-        return Err("GitHub did not return an access token. Sign in with GitHub again from the Censor website.".to_string());
+        return Err("GitHub did not return an access token. Reconnect GitHub from the Censor website and approve the requested permissions, or paste a GitHub access token in the Plugins page.".to_string());
     }
 
     let mut github = agent
