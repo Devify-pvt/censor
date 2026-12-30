@@ -181,13 +181,13 @@ pub(crate) fn toggle_button(s: &App, p: &Pal, open: bool, handoff: bool) -> El {
 const SIDEBAR_LEFT_TOGGLE: Icon = Icon {
     name: "sidebar-left-toggle",
     view: 20.0,
-    body: r#"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 2.5v15"/></g>"#,
+    body: r##"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 2.5v15"/></g>"##,
 };
 
 const SIDEBAR_LEFT_TOGGLE_OPEN: Icon = Icon {
     name: "sidebar-left-toggle-open",
     view: 20.0,
-    body: r#"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 5.5v9"/></g>"#,
+    body: r##"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 5.5v9"/></g>"##,
 };
 
     if handoff {
