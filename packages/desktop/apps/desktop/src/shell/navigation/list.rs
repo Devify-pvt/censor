@@ -13,7 +13,6 @@ use opencode_i18n::t;
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
 use rune::{Color, El, Key, KeyEvent, Mods, Tx, col, el, icon, row, text};
-use rune_theme_opencode::icons as ic;
 
 use super::row::{ROW_GAP, Shown, render_row, render_section_rows};
 use super::view_model::{HiddenMark, ListView, NavLine, Row, Section, SectionHeading, SectionKind};
@@ -281,10 +280,10 @@ pub fn view(s: &App, p: &Pal) -> El {
     );
     let actions = rune::memo("nav-sessions-actions", actions_ver, || {
         // New session stays lit, as its row in the list does while it is the open one.
-        let new_btn = action_btn(p, "nav-new", &ic::EDIT, t!("command.session.new"), true);
-        let home = action_btn(p, "nav-home", &crate::view::sidebar::pinned_area::SESSIONS_STACK, t!("home.title"), home_active);
-        let automations = action_btn(p, "nav-automations", &crate::automations::CLOCK, t!("automations.title"), auto_active);
-        let plugins = action_btn(p, "nav-plugins", &ic::EXTENSIONS, "Plugins", plugins_active);
+        let new_btn = action_btn(p, "nav-new", &super::nav_icons::NEW_SESSION, t!("command.session.new"), true);
+        let home = action_btn(p, "nav-home", &super::nav_icons::PROJECTS, t!("home.projects"), home_active);
+        let automations = action_btn(p, "nav-automations", &super::nav_icons::AUTOMATION, t!("automations.title"), auto_active);
+        let plugins = action_btn(p, "nav-plugins", &super::nav_icons::PLUGINS, "Plugins", plugins_active);
         // Search is the titlebar's now, so the sidebar doesn't repeat it.
         col()
             .w_full()
@@ -545,6 +544,6 @@ fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'s
         .hover(if pressed { Color::TRANSPARENT } else { p.hover })
         .press(if pressed { Color::TRANSPARENT } else { p.pressed })
         .hover_motion(INSTANT, INSTANT)
-        .child(icon(glyph, 16.0).color(ink).group_color(p.text))
+        .child(icon(glyph, 20.0).color(ink).group_color(p.text))
         .child(section_head::fade(text(label).font(UI).color(ink).group_color(p.text), UI))
 }

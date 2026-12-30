@@ -50,27 +50,20 @@ pub const CEF_TRUST: &str = match option_env!("OPENCODE_BROWSER_CEF_TRUST") {
     None => "",
 };
 
+const LATEST_SOURCE: &str = "https://opencode.ai/update/api/latest/browser-engine/opencode";
+const DEV_SOURCE_URL: &str = "https://opencode.ai/update/api/dev/browser-engine/opencode";
+
+/// The published engine index for this build's channel. Local release builds (no
+/// `OPENCODE_RUNE_BUILD_CHANNEL`) use the latest published index so the bundled browser can
+/// download its engine instead of reporting `NotPublished`.
 const RELEASE_SOURCE: &str = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-    Some(ch) if matches!(ch.as_bytes(), b"stable" | b"latest") => {
-        "https://opencode.ai/update/api/latest/browser-engine/opencode"
+    Some(ch) if matches!(ch.as_bytes(), b"stable" | b"latest") => LATEST_SOURCE,
+    Some(ch) if matches!(ch.as_bytes(), b"dev") => DEV_SOURCE_URL,
+    Some(ch) if matches!(ch.as_bytes(), b"beta" | b"" | b"local") || ch.is_empty() => {
+        if cfg!(debug_assertions) { DEV_SOURCE_URL } else { LATEST_SOURCE }
     }
-    Some(ch) if matches!(ch.as_bytes(), b"dev") => {
-        "https://opencode.ai/update/api/dev/browser-engine/opencode"
-    }
-    Some(ch) if matches!(ch.as_bytes(), b"beta") => "",
     None => {
-        if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/browser-engine/opencode"
-        } else {
-            ""
-        }
-    }
-    Some(ch) if matches!(ch.as_bytes(), b"" | b"local") => {
-        if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/browser-engine/opencode"
-        } else {
-            ""
-        }
+        if cfg!(debug_assertions) { DEV_SOURCE_URL } else { LATEST_SOURCE }
     }
     Some(_) => panic!(
         "unknown OPENCODE_RUNE_BUILD_CHANNEL; expected 'dev', 'stable', 'latest', 'beta', or 'local'"
