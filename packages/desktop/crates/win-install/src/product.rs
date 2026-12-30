@@ -40,7 +40,7 @@ pub fn default_name(channel: Option<&str>) -> &'static str {
     match side_by_side(channel) {
         Some("stable") => "Censor",
         Some(_) => "Censor (Rune) Beta",
-        None => "Censor Dev",
+        None => "Censor",
     }
 }
 
@@ -209,9 +209,6 @@ impl Product {
                 "Censor Dev.exe".to_owned(),
             ])
             .with_protected_data_dirs(protected_data_dirs);
-        if self.id == LOCAL_ID {
-            spec = spec.with_shortcut_basename(format!("{} (Local)", self.name));
-        }
         spec
     }
 }
