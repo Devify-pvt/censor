@@ -684,7 +684,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const desc = String(p.description || p.tagline || "").toLowerCase();
             const id = String(p.id || "").toLowerCase();
             const pub = String((p.publisher && p.publisher.name) || p.publisherName || p.publisher || "").toLowerCase();
-            const cat = String(p.category || "").toLowerCase();
+            const catText = String(p.category || "").toLowerCase();
             const scopes = (Array.isArray(p.linkScopes) ? p.linkScopes : [])
                 .map((s) => `${s.title || ""} ${s.detail || ""}`.toLowerCase())
                 .join(" ");
@@ -693,7 +693,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 desc.includes(q) ||
                 id.includes(q) ||
                 pub.includes(q) ||
-                cat.includes(q) ||
+                catText.includes(q) ||
                 scopes.includes(q) ||
                 (p.linkable && ("integration integrations connect linked".includes(q) || q.includes("integration")))
             );

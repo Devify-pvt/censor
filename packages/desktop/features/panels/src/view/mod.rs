@@ -38,13 +38,13 @@ const INSTANT: Anim = Anim::INSTANT;
 static LAYOUT_RIGHT: Icon = Icon {
     name: "layout-right",
     view: 20.0,
-    body: r##"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="matrix(-1 0 0 1 20 0)"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7.5 2.5v15"/></g></g>"##,
+    body: r##"<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="matrix(-1 0 0 1 20 0)"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7.5 2.5v15"/></g></g>"##,
 };
 
 static LAYOUT_RIGHT_FULL: Icon = Icon {
     name: "layout-right-full",
     view: 20.0,
-    body: r##"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="matrix(-1 0 0 1 20 0)"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><rect x="3.4" y="3.4" width="4.1" height="13.2" rx="2.1"/></g></g>"##,
+    body: r##"<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="matrix(-1 0 0 1 20 0)"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><rect x="3.4" y="3.4" width="4.1" height="13.2" rx="2.1"/></g></g>"##,
 };
 
 /// The split's `ResizeHandle` (`direction="vertical" edge="start"`, `resize-handle.css`,
@@ -144,18 +144,18 @@ fn side_toggle_shell(host: &dyn PanelsHost, p: &Pal) -> Option<El> {
     Some(
         toggle
             .child(
-                icon(&LAYOUT_RIGHT_FULL, 20.0)
+                icon(&LAYOUT_RIGHT_FULL, 16.0)
                     .color(p.icon_muted)
                     .mirror_in_rtl()
-                    .absolute(4.0, 4.0)
+                    .absolute(6.0, 6.0)
                     .opacity(if open { 1.0 } else { 0.0 })
                     .opacity_motion(icon_fade),
             )
             .child(
-                icon(&LAYOUT_RIGHT, 20.0)
+                icon(&LAYOUT_RIGHT, 16.0)
                     .color(p.icon_muted)
                     .mirror_in_rtl()
-                    .absolute(4.0, 4.0)
+                    .absolute(6.0, 6.0)
                     .opacity(if open { 0.0 } else { 1.0 })
                     .opacity_motion(icon_fade),
             ),

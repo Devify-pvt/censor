@@ -181,13 +181,13 @@ pub(crate) fn toggle_button(s: &App, p: &Pal, open: bool, handoff: bool) -> El {
 const SIDEBAR_LEFT_TOGGLE: Icon = Icon {
     name: "sidebar-left-toggle",
     view: 20.0,
-    body: r##"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 2.5v15"/></g>"##,
+    body: r##"<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 2.5v15"/></g>"##,
 };
 
 const SIDEBAR_LEFT_TOGGLE_OPEN: Icon = Icon {
     name: "sidebar-left-toggle-open",
     view: 20.0,
-    body: r##"<g fill="none" stroke="#D0D0D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 5.5v9"/></g>"##,
+    body: r##"<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/><path d="M7 5.5v9"/></g>"##,
 };
 
     if handoff {
@@ -198,31 +198,31 @@ const SIDEBAR_LEFT_TOGGLE_OPEN: Icon = Icon {
         };
         let outline = el()
             .key("outline")
-            .absolute(4.0, 4.0)
-            .size(20.0, 20.0)
+            .absolute(6.0, 6.0)
+            .size(16.0, 16.0)
             .opacity(if open { 0.0 } else { 1.0 })
             .opacity_motion(icon_fade)
-            .child(icon(&SIDEBAR_LEFT_TOGGLE, 20.0).color(p.icon_muted).mirror_in_rtl())
-            .children(unread.then(|| badge(20.0 - ring / 2.0 - 1.0, -ring / 2.0 + 1.0, opencode_ui::style::composer_fill(p))));
+            .child(icon(&SIDEBAR_LEFT_TOGGLE, 16.0).color(p.icon_muted).mirror_in_rtl())
+            .children(unread.then(|| badge(16.0 - ring / 2.0 - 1.0, -ring / 2.0 + 1.0, opencode_ui::style::composer_fill(p))));
         b.child(
-            icon(&SIDEBAR_LEFT_TOGGLE_OPEN, 20.0)
+            icon(&SIDEBAR_LEFT_TOGGLE_OPEN, 16.0)
                 .color(p.icon_muted)
                 .mirror_in_rtl()
-                .absolute(4.0, 4.0)
+                .absolute(6.0, 6.0)
                 .opacity(if open { 1.0 } else { 0.0 })
                 .opacity_motion(icon_fade),
         )
         .child(outline)
     } else {
         b.child(
-            icon(if open { &SIDEBAR_LEFT_TOGGLE_OPEN } else { &SIDEBAR_LEFT_TOGGLE }, 20.0)
+            icon(if open { &SIDEBAR_LEFT_TOGGLE_OPEN } else { &SIDEBAR_LEFT_TOGGLE }, 16.0)
                 .color(p.icon_muted)
                 .mirror_in_rtl()
-                .absolute(4.0, 4.0),
+                .absolute(6.0, 6.0),
         )
         .children(
             unread.then(|| {
-                badge(4.0 + 20.0 - ring / 2.0 - 1.0, 4.0 - ring / 2.0 + 1.0, opencode_ui::style::composer_fill(p))
+                badge(6.0 + 16.0 - ring / 2.0 - 1.0, 6.0 - ring / 2.0 + 1.0, opencode_ui::style::composer_fill(p))
                     .transition(rune::Transition::none())
             }),
         )

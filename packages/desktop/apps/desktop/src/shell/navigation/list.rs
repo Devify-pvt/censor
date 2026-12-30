@@ -544,6 +544,6 @@ fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'s
         .hover(if pressed { Color::TRANSPARENT } else { p.hover })
         .press(if pressed { Color::TRANSPARENT } else { p.pressed })
         .hover_motion(INSTANT, INSTANT)
-        .child(icon(glyph, 20.0).color(ink).group_color(p.text))
+        .child(icon(glyph, 16.0).color(ink).group_color(p.text))
         .child(section_head::fade(text(label).font(UI).color(ink).group_color(p.text), UI))
 }

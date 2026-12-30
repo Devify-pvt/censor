@@ -296,7 +296,7 @@ fn details_button(s: &App, p: &Pal, info: &SessionInfo, scope: &str) -> Option<E
                 commands::run_command(s, "details.toggle", tx);
             })
             .child(
-                icon(&crate::shell::navigation::nav_icons::DETAILS, 20.0)
+                icon(&crate::shell::navigation::nav_icons::DETAILS, 16.0)
                     .color(if open { p.icon } else { p.icon_muted }),
             );
         if !keys.is_empty() {
