@@ -133,10 +133,24 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/out" | Out-Null
           apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/out" -Arch $env:ARCH -Profile release-thin
 
+      - name: Select installer
+        shell: bash
+        env:
+          OS: ${{ matrix.os }}
+          LINUX_FORMAT: ${{ inputs.linux_format }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/installer"
+          case "$OS" in
+            linux) cp "$RUNNER_TEMP"/out/*."$LINUX_FORMAT" "$RUNNER_TEMP/installer/" ;;
+            macos) cp "$RUNNER_TEMP"/out/*.dmg "$RUNNER_TEMP/installer/" ;;
+            windows) cp "$RUNNER_TEMP"/out/*-setup.exe "$RUNNER_TEMP/installer/" ;;
+          esac
+          ls -lh "$RUNNER_TEMP/installer"
+
       - name: Upload artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-${{ matrix.os }}-${{ matrix.arch }}
-          path: ${{ matrix.os == 'linux' && format('{0}/out/*.{1}', runner.temp, inputs.linux_format == 'AppImage' && 'AppImage' || inputs.linux_format) || (matrix.os == 'macos' && format('{0}/out/*.dmg', runner.temp) || format('{0}/out/*-setup.exe', runner.temp)) }}
+          path: ${{ runner.temp }}/installer/*
           if-no-files-found: error
           retention-days: 7
