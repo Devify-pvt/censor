@@ -26,7 +26,6 @@ permissions:
 
 env:
   CARGO_INCREMENTAL: "0"
-  CARGO_PROFILE_RELEASE_THIN_STRIP: "symbols"
   OPENCODE_RUNE_VERSION: 0.0.0-dev-${{ github.run_number }}
   OPENCODE_RUNE_BUILD_CHANNEL: ${{ inputs.channel == 'stable' && 'stable' || 'dev' }}
   OPENCODE_RUNE_BUNDLE_CLI: "0"
@@ -129,6 +128,7 @@ jobs:
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
+          CARGO_PROFILE_RELEASE_THIN_STRIP: "symbols"
         run: |
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/out" | Out-Null
           apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/out" -Arch $env:ARCH -Profile release-thin
