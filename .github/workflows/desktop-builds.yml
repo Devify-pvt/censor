@@ -1,4 +1,4 @@
-﻿name: desktop-builds
+name: desktop-builds
 
 on:
   workflow_dispatch:
