@@ -112,6 +112,9 @@ jobs:
           app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "OpenCode" || echo "OpenCode Dev")
           cp -R "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/dmg-stage/"
           ln -s /Applications "$RUNNER_TEMP/dmg-stage/Applications"
+          hdi_lock="${RUNNER_TEMP}/hdiutil-create.lock"
+          until mkdir "$hdi_lock" 2>/dev/null; do sleep 1; done
+          trap 'rmdir "$hdi_lock" 2>/dev/null || true' EXIT
           hdiutil create -volname "$app_name" -srcfolder "$RUNNER_TEMP/dmg-stage" -ov -format UDZO "$RUNNER_TEMP/out/censor-desktop-macos-$ARCH.dmg"
 
       - name: Stamp Windows crate version
