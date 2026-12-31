@@ -1,0 +1,127 @@
+﻿name: desktop-builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Build channel (dev or stable)
+        required: false
+        default: dev
+        type: choice
+        options:
+          - dev
+          - stable
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  OPENCODE_RUNE_VERSION: 0.0.0-dev-${{ github.run_number }}
+  OPENCODE_RUNE_BUILD_CHANNEL: ${{ inputs.channel == 'stable' && 'stable' || 'dev' }}
+  OPENCODE_RUNE_BUNDLE_CLI: "0"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            arch: x64
+            runner: ubuntu-24.04
+          - os: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - os: macos
+            arch: x64
+            runner: macos-14
+          - os: macos
+            arch: arm64
+            runner: macos-14
+          - os: windows
+            arch: x64
+            runner: windows-2025
+          - os: windows
+            arch: arm64
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        working-directory: packages/desktop
+        shell: bash
+        env:
+          OS: ${{ matrix.os }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          rustup toolchain install
+          if [ "$OS-$ARCH" = macos-x64 ]; then rustup target add x86_64-apple-darwin; fi
+          if [ "$OS-$ARCH" = windows-arm64 ]; then rustup target add aarch64-pc-windows-msvc; fi
+
+      - name: Install Linux build dependencies
+        if: matrix.os == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev
+
+      - name: Build Linux desktop
+        if: matrix.os == 'linux'
+        working-directory: packages/desktop
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+          cargo build --locked -p opencode-desktop --profile release-thin
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "target/release-thin/opencode-desktop" "$RUNNER_TEMP/out/opencode-desktop-linux-$ARCH"
+          tar -C "$RUNNER_TEMP/out" -czf "$RUNNER_TEMP/out/opencode-desktop-linux-$ARCH.tar.gz" "opencode-desktop-linux-$ARCH"
+
+      - name: Build macOS desktop
+        if: matrix.os == 'macos'
+        working-directory: packages/desktop
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          OPENCODE_RUNE_TARGET: ${{ matrix.arch == 'x64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
+          OPENCODE_RUNE_PROFILE: release-thin
+        run: |
+          if [ "$ARCH" = x64 ]; then command -v nasm > /dev/null || brew install nasm; fi
+          apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out"
+          apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
+          app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "OpenCode" || echo "OpenCode Dev")
+          /usr/bin/ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/out/opencode-desktop-macos-$ARCH.zip"
+
+      - name: Stamp Windows crate version
+        if: matrix.os == 'windows'
+        working-directory: packages/desktop
+        shell: bash
+        run: apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+
+      - name: Build Windows desktop
+        if: matrix.os == 'windows'
+        working-directory: packages/desktop
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/stage" -Arch $env:ARCH -Profile release-thin -StageOnly
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/out" | Out-Null
+          [IO.Compression.ZipFile]::CreateFromDirectory("$env:RUNNER_TEMP\stage\stage", "$env:RUNNER_TEMP\out\opencode-desktop-windows-$env:ARCH.zip", [IO.Compression.CompressionLevel]::Fastest, $false)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-${{ matrix.os }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 7
