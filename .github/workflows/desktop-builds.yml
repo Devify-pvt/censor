@@ -11,12 +11,22 @@ on:
         options:
           - dev
           - stable
+      linux_format:
+        description: Linux installer to upload (only one format is uploaded to keep artifacts small)
+        required: false
+        default: deb
+        type: choice
+        options:
+          - deb
+          - rpm
+          - AppImage
 
 permissions:
   contents: read
 
 env:
   CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_THIN_STRIP: "symbols"
   OPENCODE_RUNE_VERSION: 0.0.0-dev-${{ github.run_number }}
   OPENCODE_RUNE_BUILD_CHANNEL: ${{ inputs.channel == 'stable' && 'stable' || 'dev' }}
   OPENCODE_RUNE_BUNDLE_CLI: "0"
@@ -100,7 +110,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out" "$RUNNER_TEMP/dmg-stage"
           bash apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
           app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "OpenCode" || echo "OpenCode Dev")
-          /usr/bin/ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/out/opencode-desktop-macos-$ARCH.zip"
           cp -R "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/dmg-stage/"
           ln -s /Applications "$RUNNER_TEMP/dmg-stage/Applications"
           hdiutil create -volname "$app_name" -srcfolder "$RUNNER_TEMP/dmg-stage" -ov -format UDZO "$RUNNER_TEMP/out/censor-desktop-macos-$ARCH.dmg"
@@ -125,6 +134,6 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-${{ matrix.os }}-${{ matrix.arch }}
-          path: ${{ runner.temp }}/out/*
+          path: ${{ matrix.os == 'linux' && format('{0}/out/*.{1}', runner.temp, inputs.linux_format == 'AppImage' && 'AppImage' || inputs.linux_format) || (matrix.os == 'macos' && format('{0}/out/*.dmg', runner.temp) || format('{0}/out/*-setup.exe', runner.temp)) }}
           if-no-files-found: error
           retention-days: 7
