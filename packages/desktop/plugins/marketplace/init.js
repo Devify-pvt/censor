@@ -203,6 +203,16 @@ module.exports = plugin.defineWindow((ctx) => {
                 (res.json && (res.json.message || res.json.error)) ||
                 res.error ||
                 `GitHub request failed (${res.status})`;
+            if (res.status === 401 && token && token === githubTokenValue) {
+                // GitHub App user tokens expire after 8 hours; once one starts
+                // returning 401 it cannot be refreshed silently by the website.
+                githubTokenValue = null;
+                state.github.status = "disconnected";
+                state.github.error = "Your GitHub token expired or was revoked. Reconnect GitHub or paste a new GitHub personal access token in the Plugins page.";
+                await secretDelete(GITHUB_SECRET_KEYS.token);
+                await secretDelete(GITHUB_SECRET_KEYS.login);
+                fire();
+            }
             throw Object.assign(new Error(String(detail)), { status: res.status, body: res.json });
         }
         if (res.status === 204) return null;
@@ -1024,7 +1034,9 @@ module.exports = plugin.defineWindow((ctx) => {
         state.action = { status: "running", id: "link", error: null };
         fire();
         try {
-            const result = await httpJson("POST", EXCHANGE_URL, { code });
+            const raw = await httpJson("POST", EXCHANGE_URL, { code });
+            // The Censor marketplace API envelopes responses as `{ result: { ... } }`.
+            const result = raw && typeof raw === "object" && raw.result ? raw.result : raw || {};
             const account = {
                 token: code,
                 user: { email: result.email || "", uid: result.uid || "" },

@@ -34,6 +34,7 @@ pub(crate) enum Watch {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)]
 enum Event {
     /// Check for Updates…, from wherever it was asked.
     Requested,
@@ -111,15 +112,7 @@ fn dispatch(s: &mut App, event: Event, tx: Option<&mut Tx>) {
     match effect {
         Effect::None => {}
         Effect::Check => {
-            let deliver = s.deliverer();
-            let ticket = opencode_feature_updater::check_with(s, move |view| {
-                deliver(Box::new(move |app: &mut App, tx: &mut Tx| dispatch(app, Event::Settled(view), Some(tx))));
-            });
-            // A check answered at once shows only its answer.
-            if ticket.is_some() {
-                let toast = status_toast::show(s, progress_entry(s), None);
-                dispatch(s, Event::Started { ticket, toast }, tx);
-            }
+            crate::surfaces::github_update::check(s);
         }
         Effect::Show => {
             let toast = status_toast::show(s, progress_entry(s), None);
@@ -189,6 +182,7 @@ pub(crate) fn pill_pressed(s: &mut App, tx: &mut Tx) {
 }
 
 /// A result toast's button.
+#[allow(dead_code)]
 pub(crate) fn pressed(s: &mut App, id: u64, button: UpdateButton, tx: &mut Tx) {
     status_toast::dismiss_id(s, id);
     tx.animated();

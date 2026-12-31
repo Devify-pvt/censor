@@ -8,6 +8,7 @@ import {
 } from "./provider/attribution.js"
 import { AzurePlugin } from "./provider/azure.js"
 import { BifrostPlugin } from "./provider/bifrost.js"
+import { CensorPlugin } from "./provider/censor.js"
 import { ChatGPTPlugin } from "./provider/chatgpt.js"
 import { ClaudeAgentPlugin } from "./provider/claude-agent/index.js"
 import { ClaudeContextCapsPlugin } from "./provider/claude-context-caps.js"
@@ -42,6 +43,7 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   AmazonBedrockPlugin,
   AzurePlugin,
   BifrostPlugin,
+  CensorPlugin,
   CerebrasPlugin,
   ChatGPTPlugin,
   CloudflareAIGatewayPlugin,

@@ -1,8 +1,49 @@
 //! A provider's mark beside its name (Manage models), as Desktop's `ProviderModelIcon`
 //! (`provider-group.tsx:23-47`).
 
+use std::sync::OnceLock;
+
 use rune::Icon;
 use rune_theme_opencode::provider_icons;
+
+const EXTRA_PROVIDER_ICONS_TSV: &str = include_str!("provider_icons_extra.tsv");
+
+fn extra_icons() -> &'static [Icon] {
+    static ICONS: OnceLock<Box<[Icon]>> = OnceLock::new();
+    ICONS
+        .get_or_init(|| {
+            let mut icons: Vec<Icon> = Vec::new();
+            let mut aliases: Vec<(&'static str, &'static str)> = Vec::new();
+            for line in EXTRA_PROVIDER_ICONS_TSV.lines() {
+                if line.is_empty() {
+                    continue;
+                }
+                let Some((id, rest)) = line.split_once('\t') else { continue };
+                if let Some(target) = rest.strip_prefix('=') {
+                    aliases.push((id, target));
+                    continue;
+                }
+                let Some((view_str, body)) = rest.split_once('\t') else { continue };
+                let Ok(view) = view_str.parse::<f32>() else { continue };
+                icons.push(Icon { name: id, view, body });
+            }
+            let base_len = icons.len();
+            for (id, target) in aliases {
+                if let Ok(idx) = icons[..base_len].binary_search_by_key(&target, |ic| ic.name) {
+                    let src = &icons[idx];
+                    icons.push(Icon { name: id, view: src.view, body: src.body });
+                }
+            }
+            icons.sort_unstable_by_key(|ic| ic.name);
+            icons.into_boxed_slice()
+        })
+        .as_ref()
+}
+
+fn extra_named(id: &str) -> Option<&'static Icon> {
+    let icons = extra_icons();
+    icons.binary_search_by_key(&id, |ic| ic.name).ok().map(|idx| &icons[idx])
+}
 
 /// The mark for the provider of a row `key` ("provider:model"). A provider with no mark of its
 /// own by id tries its id without a `console-` prefix, hyphens or suffix, then takes Desktop's
@@ -14,12 +55,13 @@ pub static GOOGLE_AI_PLAN: Icon = Icon {
     body: r#"<path d="M37 20.034C27.8809 20.5837 20.5808 27.8809 20.0326 37H19.966C19.4163 27.8809 12.1177 20.5837 3 20.034V19.9674C12.1191 19.4163 19.4163 12.1191 19.966 3H20.0326C20.5822 12.1191 27.8809 19.4163 37 19.9674V20.034Z" fill="currentColor"/>"#,
 };
 
-/// The icon drawn for a provider or maker id: `provider_icons::named`, except that Anthropic
+/// The icon drawn for a provider or maker id: `provider_icons::named` (or the bundled
+/// models.dev fallback set for providers absent from the theme sprite), except that Anthropic
 /// always wears Claude's spark (the `claude-agent` mark) rather than its `A\` wordmark, so every
 /// Claude model looks the same whichever provider serves it. A deliberate difference from Desktop.
 pub fn named(id: &str) -> Option<&'static Icon> {
     let id = if id == "anthropic" { "claude-agent" } else { id };
-    provider_icons::named(id)
+    provider_icons::named(id).or_else(|| extra_named(id))
 }
 
 #[inline]

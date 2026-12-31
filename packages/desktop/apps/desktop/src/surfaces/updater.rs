@@ -118,26 +118,26 @@ pub fn state_data(s: &App) -> Data {
     state_record(s).encode_data()
 }
 
-/// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
+/// `Updater:CheckAsync()`: checks the Censor GitHub Releases feed from the existing
+/// Check for updates controls; the result is reported through the updater's own toast.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn check_async(s: &App, done: TypedCompleter<UpdaterState>) {
-    opencode_feature_updater::check_with(s, move |view| match view {
-        Some(v) => done.resolve(state_from_view(v)),
-        // Preserve legacy `null` settlement if `features/updater` drops a waiting check ticket.
-        None => done.into_raw().complete(Data::Nil),
-    });
+    let _ = s;
+    super::github_update::request_check();
+    // The native toast owns the result; an idle record keeps the plugin from showing a second one.
+    done.resolve(UpdaterState::default());
 }
 
-/// `Updater:InstallAsync()`: restarts into the ready version or opens a required download;
-/// resolves `done` with `None` (`null`) on hand-off or an error string.
+/// `Updater:InstallAsync()`: downloads and silently installs the newest GitHub release setup.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn install_async(s: &App, done: TypedCompleter<Option<String>>) {
-    opencode_feature_updater::install_with(s, move |err| {
-        done.resolve(err);
-    });
+    let _ = s;
+    super::github_update::request_install();
+    done.resolve(None);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)]
 fn sanitize_version(raw: &str) -> String {
     raw.trim().chars().filter(|c| !c.is_control()).take(64).collect()
 }
@@ -160,88 +160,10 @@ impl Drop for DialogGuard {
 pub fn check_with_dialog(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        use std::sync::atomic::Ordering;
-        use opencode_feature_updater::dialog;
-
         if opencode_feature_updater::is_suppressed() {
             return;
         }
-        if !s.window.hidden {
-            progress::request(s);
-            return;
-        }
-        if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
-            return;
-        }
-        let guard = DialogGuard;
-        let err_title = msg("dialog.checkFailed.title", "Update Error");
-        let err_msg = msg("dialog.checkFailed.message", "Update check failed.");
-        let ok_title = msg("dialog.upToDate.title", "No Updates");
-        let ok_msg = msg("dialog.upToDate.message", "You're up to date.");
-        let installed_title = msg("section.title", "Updates");
-        let installed_tpl = msg("toast.installed.description", "Version {{version}} is installed. It will run the next time you open Censor.");
-        let ready_title = msg("dialog.ready.title", "Update Ready");
-        let ready_tpl = msg("dialog.ready.message", "Update {{version}} downloaded. Restart now?");
-        let avail_title = msg("dialog.available.title", "Update Available");
-        let avail_tpl = msg("dialog.available.message", "Censor {{version}} is available to download.");
-        let download_label = msg("action.download", "Download Censor");
-        let restart_label = msg("dialog.restart", "Restart");
-        let later_label = msg("dialog.later", "Later");
-        let waker = (*s.waker).clone();
-        opencode_feature_updater::check_with(s, move |view| {
-            let guard = guard;
-            let Some(view) = view else { return };
-            match view.phase {
-                "error" => {
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        dialog::alert(dialog::Kind::Error, &err_title, &err_msg);
-                    }).ok();
-                }
-                "up-to-date" => {
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        dialog::alert(dialog::Kind::Info, &ok_title, &ok_msg);
-                    }).ok();
-                }
-                // Another process put this version in place: nothing to restart into.
-                "installed" => {
-                    let version = sanitize_version(view.version.as_deref().unwrap_or_default());
-                    let body = installed_tpl.replace("{{version}}", &version);
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        dialog::alert(dialog::Kind::Info, &installed_title, &body);
-                    }).ok();
-                }
-                "ready" => {
-                    let version = sanitize_version(view.version.as_deref().unwrap_or_default());
-                    let body = ready_tpl.replace("{{version}}", &version);
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        if dialog::confirm(&ready_title, &body, &restart_label, &later_label) {
-                            PENDING_DIALOG_INSTALL.store(true, Ordering::Release);
-                            if let Some(w) = waker {
-                                w();
-                            }
-                        }
-                    }).ok();
-                }
-                "download-required" => {
-                    let version = sanitize_version(view.version.as_deref().unwrap_or_default());
-                    let body = avail_tpl.replace("{{version}}", &version);
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        if dialog::confirm(&avail_title, &body, &download_label, &later_label) {
-                            PENDING_DIALOG_INSTALL.store(true, Ordering::Release);
-                            if let Some(w) = waker {
-                                w();
-                            }
-                        }
-                    }).ok();
-                }
-                _ => {}
-            }
-        });
+        super::github_update::check(s);
     }
     #[cfg(target_arch = "wasm32")]
     let _ = s;
@@ -441,7 +363,15 @@ pub(crate) fn toast_closed(s: &mut App, id: u64) {
 /// A button of a check's result toast was pressed.
 pub(crate) fn toast_pressed(s: &mut App, id: u64, button: UpdateButton, tx: &mut Tx) {
     #[cfg(not(target_arch = "wasm32"))]
-    progress::pressed(s, id, button, tx);
+    {
+        crate::status_toast::dismiss_id(s, id);
+        tx.animated();
+        match button {
+            UpdateButton::Restart | UpdateButton::Download => super::github_update::install(s),
+            UpdateButton::Retry => super::github_update::check(s),
+            UpdateButton::Later => {}
+        }
+    }
     #[cfg(target_arch = "wasm32")]
     web::toast_pressed(s, id, button, tx);
 }
@@ -479,7 +409,7 @@ fn sanitize_label(raw: &str) -> String {
 pub(crate) fn run_menu(s: &mut App) {
     match menu_item() {
         #[cfg(not(target_arch = "wasm32"))]
-        MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => progress::install(s),
+        MenuItem::Restart(_) | MenuItem::Download(_) if !opencode_feature_updater::is_suppressed() => super::github_update::install(s),
         _ => check_with_dialog(s),
     }
 }
@@ -747,6 +677,7 @@ impl Feature<App> for UpdaterFeature {
         });
         builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.poll_owed", |s, _, _| {
             poll_owed(s);
+            super::github_update::poll(s);
             false
         });
         builder.add_close("updater.closing", |s| {

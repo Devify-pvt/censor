@@ -209,7 +209,9 @@ fn exchange_and_verify(code: &str, store: &Store) -> Result<String, String> {
             .unwrap_or("Censor link exchange failed");
         return Err(message.to_owned());
     }
-    let token = payload
+    // The Censor marketplace API envelopes responses as `{ "result": { ... } }`; accept flat JSON too.
+    let data = payload.get("result").unwrap_or(&payload);
+    let token = data
         .get("providerAccessToken")
         .and_then(|v| v.as_str())
         .unwrap_or_default()
@@ -232,6 +234,9 @@ fn exchange_and_verify(code: &str, store: &Store) -> Result<String, String> {
     let account: serde_json::Value =
         serde_json::from_str(&github_body).map_err(|_| "Invalid GitHub account response".to_string())?;
     if !(200..300).contains(&github_status) {
+        if github_status == 401 {
+            return Err("GitHub rejected the token from the Censor website. Sign out of Google on the Censor website and reconnect GitHub, or paste a GitHub personal access token in the Plugins page.".to_string());
+        }
         let message = account
             .get("message")
             .and_then(|v| v.as_str())
