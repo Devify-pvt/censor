@@ -68,7 +68,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq rpm squashfs-tools \
             libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev
 
       - name: Build Linux desktop
@@ -77,13 +77,13 @@ jobs:
         shell: bash
         env:
           ARCH: ${{ matrix.arch }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod -R +x apps/desktop/scripts apps/installer/scripts
           bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           cargo build --locked -p opencode-desktop --profile release-thin
           mkdir -p "$RUNNER_TEMP/out"
-          cp "target/release-thin/opencode-desktop" "$RUNNER_TEMP/out/opencode-desktop-linux-$ARCH"
-          tar -C "$RUNNER_TEMP/out" -czf "$RUNNER_TEMP/out/opencode-desktop-linux-$ARCH.tar.gz" "opencode-desktop-linux-$ARCH"
+          OPENCODE_LINUX_REQUIRE_ZST=1 bash apps/desktop/scripts/package-linux.sh "target/release-thin/opencode-desktop" "$RUNNER_TEMP/out"
 
       - name: Build macOS desktop
         if: matrix.os == 'macos'
@@ -97,10 +97,13 @@ jobs:
           chmod -R +x apps/desktop/scripts apps/installer/scripts
           if [ "$ARCH" = x64 ]; then command -v nasm > /dev/null || brew install nasm; fi
           bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
-          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out" "$RUNNER_TEMP/dmg-stage"
           bash apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
           app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "OpenCode" || echo "OpenCode Dev")
           /usr/bin/ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/out/opencode-desktop-macos-$ARCH.zip"
+          cp -R "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/dmg-stage/"
+          ln -s /Applications "$RUNNER_TEMP/dmg-stage/Applications"
+          hdiutil create -volname "$app_name" -srcfolder "$RUNNER_TEMP/dmg-stage" -ov -format UDZO "$RUNNER_TEMP/out/censor-desktop-macos-$ARCH.dmg"
 
       - name: Stamp Windows crate version
         if: matrix.os == 'windows'
@@ -115,10 +118,8 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/stage" -Arch $env:ARCH -Profile release-thin -StageOnly
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/out" | Out-Null
-          [IO.Compression.ZipFile]::CreateFromDirectory("$env:RUNNER_TEMP\stage\stage", "$env:RUNNER_TEMP\out\opencode-desktop-windows-$env:ARCH.zip", [IO.Compression.CompressionLevel]::Fastest, $false)
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/out" -Arch $env:ARCH -Profile release-thin
 
       - name: Upload artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
