@@ -78,7 +78,8 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+          chmod -R +x apps/desktop/scripts apps/installer/scripts
+          bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           cargo build --locked -p opencode-desktop --profile release-thin
           mkdir -p "$RUNNER_TEMP/out"
           cp "target/release-thin/opencode-desktop" "$RUNNER_TEMP/out/opencode-desktop-linux-$ARCH"
@@ -93,10 +94,11 @@ jobs:
           OPENCODE_RUNE_TARGET: ${{ matrix.arch == 'x64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
           OPENCODE_RUNE_PROFILE: release-thin
         run: |
+          chmod -R +x apps/desktop/scripts apps/installer/scripts
           if [ "$ARCH" = x64 ]; then command -v nasm > /dev/null || brew install nasm; fi
-          apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+          bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out"
-          apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
+          bash apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
           app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "OpenCode" || echo "OpenCode Dev")
           /usr/bin/ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/out/opencode-desktop-macos-$ARCH.zip"
 
@@ -104,7 +106,7 @@ jobs:
         if: matrix.os == 'windows'
         working-directory: packages/desktop
         shell: bash
-        run: apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+        run: bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
 
       - name: Build Windows desktop
         if: matrix.os == 'windows'
