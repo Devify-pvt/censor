@@ -2,8 +2,9 @@
 //!
 //! Every update control (Settings › Updates, the app menu, the palette, auto-check on start and
 //! every 10 minutes, and install-on-quit) asks GitHub for the newest published release, compares
-//! its tag with the running build, and on Windows downloads that release's `.Setup.exe` asset and
-//! launches it with `--silent`. The setup closes running copies, swaps the install atomically,
+//! its tag with the running build, and downloads the asset matching this desktop's OS and CPU
+//! architecture (never an arm64 build on an x64 desktop or vice versa). On Windows the setup is
+//! launched with `--silent`; the setup closes running copies, swaps the install atomically,
 //! and registers the shortcut/URL scheme.
 
 use std::path::PathBuf;
@@ -105,17 +106,16 @@ fn fetch_latest() -> Result<Release, String> {
     let tag = json.get("tag_name").and_then(|v| v.as_str()).unwrap_or_default();
     let version = parse_version(tag).ok_or("GitHub release has no version tag")?;
     let assets = json.get("assets").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-    let pick = |suffix: &str| {
-        assets.iter().find(|a| {
-            a.get("name").and_then(|v| v.as_str()).is_some_and(|n| {
-                let lower = n.to_ascii_lowercase();
-                lower.ends_with(suffix)
-                    && a.get("browser_download_url").and_then(|v| v.as_str()).is_some()
-            })
-        })
-    };
-    let asset = pick(".setup.exe").or_else(|| pick(".exe"))
-        .ok_or("The latest GitHub release has no Windows installer (.exe)")?;
+    // Pick the installer matching this exact OS and CPU architecture: an x64 desktop must
+    // never download an arm64 setup (or vice versa), and macOS/Linux must get their own builds.
+    let asset = assets
+        .iter()
+        .filter(|a| a.get("browser_download_url").and_then(|v| v.as_str()).is_some())
+        .filter_map(|a| a.get("name").and_then(|v| v.as_str()).map(|name| (asset_rank(name), a)))
+        .max_by_key(|(rank, _)| *rank)
+        .filter(|(rank, _)| rank.is_some())
+        .map(|(_, a)| a)
+        .ok_or("The latest GitHub release has no installer for this platform and architecture")?;
     Ok(Release {
         version,
         asset: asset["name"].as_str().unwrap_or_default().to_owned(),
@@ -124,15 +124,81 @@ fn fetch_latest() -> Result<Release, String> {
     })
 }
 
-#[cfg(windows)]
+/// Rank a release asset for the running OS/arch; `None` means incompatible.
+fn asset_rank(name: &str) -> Option<u8> {
+    let lower = name.to_ascii_lowercase();
+    let os_rank = match std::env::consts::OS {
+        "windows" => {
+            if lower.ends_with(".setup.exe") { 4 }
+            else if lower.ends_with("-setup.exe") || lower.ends_with("_setup.exe") { 3 }
+            else if lower.ends_with(".exe") { 2 }
+            else if lower.ends_with(".msi") { 1 }
+            else { return None }
+        }
+        "macos" => lower.ends_with(".dmg").then_some(2)?,
+        "linux" => {
+            if lower.ends_with(".deb") { 3 }
+            else if lower.ends_with(".appimage") { 2 }
+            else if lower.ends_with(".rpm") { 1 }
+            else { return None }
+        }
+        "android" => lower.ends_with(".apk").then_some(1)?,
+        _ => return None,
+    };
+    let os_token = match std::env::consts::OS {
+        "windows" => &["windows", "win64", "win32"][..],
+        "macos" => &["macos", "darwin", "mac"][..],
+        "linux" => &["linux"][..],
+        "android" => &["android"][..],
+        _ => &[][..],
+    };
+    // Reject assets explicitly built for a different OS (e.g. a Windows .exe in a macOS release).
+    let other_os = match std::env::consts::OS {
+        "windows" => &["macos", "darwin", "linux", "android"][..],
+        "macos" => &["windows", "linux", "android"][..],
+        "linux" => &["windows", "macos", "darwin", "android"][..],
+        "android" => &["windows", "macos", "darwin", "linux"][..],
+        _ => &[][..],
+    };
+    if other_os.iter().any(|t| has_token(&lower, t)) {
+        return None;
+    }
+    let os_match = os_token.iter().any(|t| has_token(&lower, t));
+    let (arch, others): (&[&str], &[&str]) = match std::env::consts::ARCH {
+        "x86_64" => (&["x64", "amd64", "x86_64", "x86-64"], &["arm64", "aarch64", "armv7", "arm", "x86", "i386", "i686"]),
+        "aarch64" => (&["arm64", "aarch64"], &["x64", "amd64", "x86_64", "x86-64", "x86", "i386", "i686", "armv7"]),
+        "x86" => (&["x86", "i386", "i686"], &["x64", "amd64", "x86_64", "x86-64", "arm64", "aarch64", "armv7"]),
+        _ => (&[], &[]),
+    };
+    if others.iter().any(|t| has_token(&lower, t)) {
+        return None;
+    }
+    let arch_match = arch.iter().any(|t| has_token(&lower, t));
+    Some(os_rank + (os_match as u8) * 8 + (arch_match as u8) * 32)
+}
+
+/// Whole-token match, keeping `x86` from matching inside `x86_64`.
+fn has_token(name: &str, token: &str) -> bool {
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let bytes = name.as_bytes();
+    let t = token.as_bytes();
+    (0..=bytes.len().saturating_sub(t.len())).any(|i| {
+        &bytes[i..i + t.len()] == t
+            && (i == 0 || !word(bytes[i - 1]))
+            && (i + t.len() == bytes.len() || !word(bytes[i + t.len()]))
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn prepare_download(release: &Release) -> Result<PathBuf, String> {
     use std::io::Write;
 
     let name = std::path::Path::new(&release.asset)
         .file_name()
         .and_then(|n| n.to_str())
-        .filter(|n| n.to_ascii_lowercase().ends_with(".exe"))
-        .unwrap_or("Censor.Setup.exe");
+        .map(|n| n.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')).collect::<String>())
+        .filter(|n| !n.is_empty() && n != "." && n != "..")
+        .unwrap_or_else(|| format!("censor-update-{}", release.version));
     let dir = std::env::temp_dir().join("opencode").join("github-update");
     std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create update folder: {e}"))?;
     let partial = dir.join(format!("{name}.part"));
@@ -176,17 +242,27 @@ fn prepare_download(release: &Release) -> Result<PathBuf, String> {
     Ok(target)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_arch = "wasm32")]
 fn prepare_download(_release: &Release) -> Result<PathBuf, String> {
-    Err("Automatic setup install is only supported on Windows.".to_owned())
+    Err("Desktop setup download is not available in the browser.".to_owned())
 }
 
 fn spawn_setup(path: &PathBuf) -> Result<(), String> {
-    std::process::Command::new(path)
-        .arg("--silent")
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("Could not start installer: {e}"))
+    #[cfg(windows)]
+    let spawned = std::process::Command::new(path).arg("--silent").spawn();
+    #[cfg(target_os = "macos")]
+    let spawned = std::process::Command::new("open").arg(path).spawn();
+    #[cfg(target_os = "linux")]
+    let spawned = if path.to_string_lossy().to_ascii_lowercase().ends_with(".appimage") {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755));
+        std::process::Command::new(path).spawn()
+    } else {
+        std::process::Command::new("xdg-open").arg(path).spawn()
+    };
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    let spawned = std::process::Command::new(path).spawn();
+    spawned.map(|_| ()).map_err(|e| format!("Could not start installer: {e}"))
 }
 
 fn download_and_install(release: &Release) -> Result<(), String> {
