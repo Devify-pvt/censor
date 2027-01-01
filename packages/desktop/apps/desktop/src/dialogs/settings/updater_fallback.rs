@@ -191,7 +191,7 @@ fn view(app: &App, p: &Pal) -> El {
                 let next = !auto_on;
                 crate::plugin_host::stores::set("plugin.updater", "autoCheck", format!("{{\"enabled\":{next}}}"));
                 crate::plugin_host::services::store::store_changed("updater", "autoCheck");
-                opencode_feature_updater::set_auto_check(next);
+                crate::surfaces::github_update::set_auto_check(next);
                 rune::Tracked::touch(&s.plugins);
             });
         }
@@ -220,7 +220,7 @@ fn view(app: &App, p: &Pal) -> El {
                     let next = !quit_on;
                     crate::plugin_host::stores::set("plugin.updater", "installOnQuit", format!("{{\"enabled\":{next}}}"));
                     crate::plugin_host::services::store::store_changed("updater", "installOnQuit");
-                    opencode_feature_updater::set_install_on_quit(next);
+                    crate::surfaces::github_update::set_install_on_quit(next);
                     rune::Tracked::touch(&s.plugins);
                 });
             }
