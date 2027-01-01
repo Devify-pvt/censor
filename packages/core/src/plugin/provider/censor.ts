@@ -19,8 +19,11 @@ const integrationID = Integration.ID.make("censor")
 const providerName = "Censor"
 const modelPackage = "@opencode/ai/providers/openai-compatible"
 const defaultBaseURL = "http://localhost:20128"
-const keyEnv = ["CENSOR_API_KEY", "OMNIROUTE_API_KEY"]
-const baseURLEnv = ["CENSOR_BASE_URL", "OMNIROUTE_BASE_URL"]
+const keyEnv = ["CENSOR_API_KEY"]
+const baseURLEnv = ["CENSOR_BASE_URL"]
+// Only keys created by the Censor console project (/api/keys: sk-{machineId16}-{keyId6}-{crc8},
+// plus its legacy sk-{random8}) are valid here. Other providers' keys are never accepted.
+const consoleKey = /^sk-(?:[0-9a-f]{16}-[0-9a-f]{6}-[0-9a-f]{8}|[A-Za-z0-9]{8})$/
 const versionPath = "/v1"
 const autoModelID = Model.ID.make("auto")
 
@@ -86,6 +89,16 @@ export const CensorPlugin = define({
             ? credential.key
             : (envKey ?? configuredAPIKey(configured.settings))
         if (!apiKey) return { connection, value: undefined, poll: false }
+        if (!consoleKey.test(apiKey)) {
+          if (connection) {
+            yield* ctx.integration.connection.status({
+              integrationID,
+              connection,
+              status: { status: "needs_auth", message: "Use an API key created in the Censor console." },
+            })
+          }
+          return { connection, value: undefined, poll: false }
+        }
         const root =
           gatewayURL(configured.settings?.baseURL ?? credential?.metadata?.baseURL ?? envBaseURL, versionPath) ??
           defaultBaseURL
@@ -152,14 +165,6 @@ export const CensorPlugin = define({
       })
     })
 
-    // Show only `auto` under Censor; Censor console (OmniRoute) picks the best model automatically on every prompt.
-    yield* ctx.model.transform((models) => {
-      const providerModels = models.provider.get(providerID)?.models
-      if (!providerModels) return
-      for (const model of providerModels.values()) {
-        if (model.id !== autoModelID) models.remove(providerID, model.id)
-      }
-    })
   }),
 } satisfies PluginInternal.InternalPlugin)
 

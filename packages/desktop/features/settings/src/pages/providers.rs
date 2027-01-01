@@ -98,6 +98,7 @@ impl Accounts {
 
 fn note(id: &str) -> Option<&'static str> {
     Some(match id {
+        "censor" => "Censor console API key — all available models",
         "opencode-go" => t!("dialog.provider.opencodeGo.tagline"),
         "anthropic" => t!("dialog.provider.anthropic.note"),
         "claude-agent" => t!("dialog.provider.claudeAgent.note"),
@@ -433,7 +434,7 @@ fn connected_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, pi: &Pro
 #[inline(never)]
 fn popular_row_frame(p: &Pal, id: &str, name: &str, connect_btn: El) -> El {
     let mut main = row().gap(8.0).center_y().child(text(name.to_owned()).font(NAME).color(p.text));
-    if id == "opencode" || id == "opencode-go" {
+    if id == "censor" || id == "opencode" || id == "opencode-go" {
         main = main.child(badge(p, t!("dialog.provider.tag.recommended")));
     }
     let copy = col().grow(1.0).shrink().min_w(0.0).gap(6.0).child(main).children(note(id).map(|n| text(n).font(BODY).color(p.muted).wrap()));
