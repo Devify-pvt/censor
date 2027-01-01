@@ -18,7 +18,7 @@ const providerID = Provider.ID.make("censor")
 const integrationID = Integration.ID.make("censor")
 const providerName = "Censor"
 const modelPackage = "@opencode/ai/providers/openai-compatible"
-const defaultBaseURL = "http://localhost:20128"
+const defaultBaseURL = "https://censor-ai.web.app/console"
 const keyEnv = ["CENSOR_API_KEY"]
 const baseURLEnv = ["CENSOR_BASE_URL"]
 // Only keys created by the Censor console project (/api/keys: sk-{machineId16}-{keyId6}-{crc8},
