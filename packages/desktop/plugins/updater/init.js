@@ -177,6 +177,7 @@ module.exports = plugin.defineWindow((ctx) => {
     // installing, until the user installs it; its title names what a click does.
     ctx.AddTitlebarItem({
         id: "update",
+        alwaysInTitlebar: true,
         show() {
             const state = Updater.State();
             const phase = state && state.phase;

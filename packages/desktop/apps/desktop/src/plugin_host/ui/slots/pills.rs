@@ -92,9 +92,13 @@ pub(crate) fn composer_pill_fresh(
 /// Titlebar items: each plugin's dependency-memoized `show()` answer as a
 /// [`titlebar_pill`](titlebar_pill), in the titlebar or, `vertical`, the sidebar's footer.
 fn titlebar_pills(app: &App, p: &Pal, vertical: bool, always_only: bool) -> Vec<El> {
+    // An updater pill pinned with `alwaysInTitlebar` keeps its native progress pill in the top
+    // titlebar too, avoiding a duplicate in the sidebar footer; otherwise they follow the layout.
+    let native = (!vertical && (!always_only || has_persistent_titlebar_items(app)))
+        || (vertical && !has_persistent_titlebar_items(app));
     // A check for updates someone asked for and closed the toast of runs on behind a pill drawn
     // here, natively, so the `updater` plugin's VM sleeps through it; a press opens the toast.
-    let mut out: Vec<El> = (!always_only).then(|| crate::updater::progress_pill(app)).flatten()
+    let mut out: Vec<El> = native.then(|| crate::updater::progress_pill(app)).flatten()
         .map(|label| {
             let title = crate::updater::msg("pill.title", "Show update progress");
             let icon = (&titlebar_pill::DOWNLOAD).into();
@@ -103,7 +107,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool, always_only: bool) -> Vec<
         })
         .into_iter()
         .collect();
-    if !always_only && let Some(web) = crate::updater::web_update_pill(app) {
+    if native && let Some(web) = crate::updater::web_update_pill(app) {
         let icon = (&titlebar_pill::DOWNLOAD).into();
         let pill = titlebar_pill::Pill {
             key: "updater.web",

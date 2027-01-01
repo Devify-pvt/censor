@@ -32,7 +32,7 @@ pub(in crate::shell::view) fn titlebar_band(
     let top = chrome_now.layout == TabLayout::Horizontal;
     let sidebar_open = *s.sidebar_open;
     let show_tabs_stamp = top || chrome_now.narrow || !sidebar_open;
-    let show_titlebar_items = top || chrome_now.narrow;
+    let show_titlebar_items = top || chrome_now.narrow || crate::plugin_host::ui::slots::pills::has_persistent_titlebar_items(s);
     let include_pins = top && !chrome_now.narrow;
     let bar_inputs = (
         (p.theme, p.generation, p.dark),
