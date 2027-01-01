@@ -19,6 +19,24 @@ const publisherLabel = (name) => {
     return text.toLowerCase() === "censor" ? "Devify" : text;
 };
 
+const NAME_ACRONYMS = new Set(["mcp", "vcs", "api", "url", "id", "ui", "sdk", "cli", "lsp", "http", "ssh", "css", "html"]);
+// Built-in server plugins arrive as dotted ids (`opencode.tool.input.repair`); show them as
+// friendly Censor names while keeping the raw id for enable/disable/uninstall calls.
+function pluginDisplayName(plugin) {
+    const raw = String((plugin && (plugin.name || plugin.id)) || "plugin");
+    if (!/[._-]/.test(raw) && !/^opencode/i.test(raw)) return raw;
+    return raw
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .map((segment, index) => {
+            const lower = segment.toLowerCase();
+            if (index === 0 && lower === "opencode") return "Censor";
+            if (NAME_ACRONYMS.has(lower)) return lower.toUpperCase();
+            return segment.charAt(0).toUpperCase() + segment.slice(1);
+        })
+        .join(" ");
+}
+
 const view = {};
 
 // Typography matching the shell's 13 pt UI face, themed through the shared tokens.
@@ -216,7 +234,7 @@ function installedRow(env, item, i) {
     );
     return ui.col({ ...ROW, key: `plugin-${i}` }, [
         ui.row({ w: "full", gap: 8, align: "center" }, [
-            ui.text(String(plugin.name || plugin.id || "plugin"), TITLE),
+            ui.text(pluginDisplayName(plugin), TITLE),
             ui.badge({ text: env.I18n.T(STATE_KEY[lifecycle] || "state.installed"), variant: TONE[lifecycle] || "neutral" }),
             ui.spacer({ grow: 1 }),
             ...actions,
@@ -1171,7 +1189,9 @@ function publisherRow(env, key, i) {
         },
         [
             ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "bg-base", shrink: false }, [
-                ui.image({ src: DEVIFY_LOGO, w: 32, h: 32, fit: "contain", label: "Devify" }),
+                env.devifyImage != null
+                    ? ui.image({ image: env.devifyImage, w: 32, h: 32, fit: "contain", label: "Devify" })
+                    : ui.image({ src: DEVIFY_LOGO, w: 32, h: 32, fit: "contain", label: "Devify" }),
             ]),
             ui.text(publisherLabel(key.publisherName), TITLE),
             ui.badge({ text: revoked ? env.I18n.T("publisher.revoked") : env.I18n.T("publisher.trusted"), variant: revoked ? "danger" : "success" }),

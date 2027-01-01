@@ -5,6 +5,18 @@
 const plugin = require("@opencode/plugin");
 // Real plugins bundled with this Censor Desktop build, from their plugin.toml manifests.
 const BUNDLED = require("./catalog.js");
+const DEVIFY_LOGO = require("./devify_logo");
+
+const DEVIFY_PUBLISHER = {
+    keyID: "devify",
+    publisherID: "devify",
+    publisherName: "Devify",
+    fingerprint: "Verified publisher",
+    source: "marketplace",
+    status: "trusted",
+    timeCreated: 0,
+    timeRevoked: 0,
+};
 
 let _view = null;
 function getView() {
@@ -36,6 +48,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const Secrets = ctx.GetService("Secrets");
     const Menu = ctx.GetService("Menu");
     const Plugins = ctx.GetService("Plugins");
+    const Images = ctx.GetService("Images");
+    // Start decoding the bundled Devify emblem as soon as the plugin loads so the Publishers
+    // tab paints it instantly instead of waiting for a data-URI decode after the tab opens.
+    const devifyImage = Images && Images.Load ? Images.Load(DEVIFY_LOGO, { maxSize: 96 }) : null;
 
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor("");
@@ -71,7 +87,7 @@ module.exports = plugin.defineWindow((ctx) => {
         installed: { status: "idle", items: [], error: null },
         catalog: { status: "idle", items: [], categories: [], error: null },
         packages: { status: "idle", items: [], error: null },
-        publishers: { status: "idle", items: [], error: null },
+        publishers: { status: "ready", items: [DEVIFY_PUBLISHER], error: null },
         account: initialAccount,
         query: "",
         category: null,
@@ -792,6 +808,20 @@ module.exports = plugin.defineWindow((ctx) => {
         refreshCatalog();
     }
 
+    // The Devify publisher card is always present; server trust keys and catalog-derived
+    // publishers are merged in without duplicates.
+    function mergePublishers(extra) {
+        const merged = [DEVIFY_PUBLISHER];
+        const seen = new Set(["devify", "censor"]);
+        for (const key of Array.isArray(extra) ? extra : []) {
+            const id = String(key && (key.publisherID || key.keyID) || "").toLowerCase();
+            if (!id || seen.has(id)) continue;
+            seen.add(id);
+            merged.push(key);
+        }
+        return merged;
+    }
+
     function catalogPublishers() {
         const byId = new Map();
         const entries = (rawCatalog && Array.isArray(rawCatalog.entries) ? rawCatalog.entries : state.catalog.items) || [];
@@ -825,13 +855,12 @@ module.exports = plugin.defineWindow((ctx) => {
             try {
                 const items = await request("GET", "/api/experimental/marketplace/publishers");
                 const list = Array.isArray(items) ? items : [];
-                state.publishers.items = list.length > 0 ? list : catalogPublishers();
+                state.publishers.items = mergePublishers(list);
                 state.publishers.status = "ready";
             } catch (_error) {
-                const fallback = catalogPublishers();
-                state.publishers.items = fallback;
-                state.publishers.status = fallback.length > 0 ? "ready" : "failed";
-                state.publishers.error = fallback.length > 0 ? null : message(_error);
+                state.publishers.items = mergePublishers(catalogPublishers());
+                state.publishers.status = "ready";
+                state.publishers.error = null;
             }
             fire();
         });
@@ -1549,6 +1578,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const env = {
         I18n,
         Theme,
+        devifyImage,
         state,
         search,
         linkCode,
