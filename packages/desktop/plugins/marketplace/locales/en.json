@@ -6,6 +6,7 @@
   "tab.publishers": "Publishers",
   "state.active": "Active",
   "state.enabled": "Enabled",
+  "state.disabled": "Disabled",
   "state.installed": "Installed",
   "state.failed": "Failed",
   "state.updating": "Updating",

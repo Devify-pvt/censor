@@ -334,16 +334,16 @@ function moreButton(env, item, i) {
 }
 
 function catalogRow(env, item, i) {
-    const isInstalled = Boolean(env.installedOf && env.installedOf(item.id));
     const linked =
         item.id === "github"
             ? Boolean(env.state && env.state.github && env.state.github.status === "connected")
-            : env.state && env.state.account && env.state.account.linkedPlugin === item.name;
+            : Boolean(env.state && env.state.account && (env.state.account.linkedPlugin === item.name || env.state.account.linkedPlugin === item.id));
+    const disabled = Boolean(env.isDisabled && env.isDisabled(item.id));
     const right = item.bundled
         ? ui.text(String(item.version || ""), FAINT)
-        : item.linkable
-          ? ui.row({ gap: 8, align: "center", shrink: true }, [
-                linked ? ui.badge({ text: env.I18n.T("marketplace.linked"), variant: "success" }) : null,
+        : ui.row({ gap: 8, align: "center", shrink: true }, [
+                linked && !disabled ? ui.badge({ text: env.I18n.T("marketplace.linked"), variant: "success" }) : null,
+                disabled ? ui.badge({ text: env.I18n.T("state.disabled"), variant: "neutral" }) : null,
                 linked
                     ? moreButton(env, item, i)
                     : ui.iconButton({
@@ -354,8 +354,7 @@ function catalogRow(env, item, i) {
                           size: "small",
                           onPress: () => env.cardMenu(item, i),
                       }),
-            ])
-          : ui.icon(isInstalled ? "more-vertical" : "plus", { size: 16, color: "icon-weak" });
+            ]);
     return ui.row(
         {
             key: `catalog-${i}`,

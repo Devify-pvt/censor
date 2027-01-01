@@ -15,6 +15,7 @@ const CATALOG_URL = "https://censor-ai.web.app/api/marketplace/catalog";
 const LINK_URL = "https://censor-ai.web.app/marketplace/link";
 const EXCHANGE_URL = "https://censor-ai.web.app/api/marketplace/link/exchange";
 const ACCOUNT_STORE_KEY = "marketplace.account";
+const DISABLED_STORE_KEY = "marketplace.disabled";
 const GITHUB_CALLBACK = "http://127.0.0.1:48801/marketplace/callback";
 const GITHUB_SECRET_KEYS = {
     token: "providerAccessToken",
@@ -58,6 +59,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     const accountStore = Store && Store.Value ? Store.Value(ACCOUNT_STORE_KEY, null) : null;
     const savedAccount = accountStore && accountStore.Get ? accountStore.Get() : null;
+    const disabledStore = Store && Store.Value ? Store.Value(DISABLED_STORE_KEY, {}) : null;
     const initialAccount =
         savedAccount && typeof savedAccount === "object" && savedAccount.token
             ? { status: "linked", token: String(savedAccount.token), user: savedAccount.user || null, error: null }
@@ -655,16 +657,15 @@ module.exports = plugin.defineWindow((ctx) => {
         const bundledEntries = Array.isArray(bundled && bundled.entries) ? bundled.entries : [];
         const seen = new Set();
         const entries = [];
-        // Show only the GitHub integration in Marketplace.
         for (const entry of webEntries) {
             const n = normalizeEntry(entry);
-            if (!n || n.bundled || n.id !== "github" || seen.has(n.id)) continue;
+            if (!n || n.bundled || seen.has(n.id)) continue;
             seen.add(n.id);
             entries.push(n);
         }
         for (const entry of bundledEntries) {
             const n = normalizeEntry(entry);
-            if (!n || n.bundled || n.id !== "github" || seen.has(n.id)) continue;
+            if (!n || n.bundled || seen.has(n.id)) continue;
             seen.add(n.id);
             entries.push({ ...n });
         }
@@ -1074,20 +1075,39 @@ module.exports = plugin.defineWindow((ctx) => {
         openUrl(`${LINK_URL}?pluginId=${encodeURIComponent(item.id)}`);
     }
 
-    // The '+' on an unconnected card opens the Censor marketplace link page directly;
-    // once linked, the three-dot menu offers Disable/Enable and Remove (disconnect).
+    // Every card's '+' opens the Censor marketplace link page directly; once linked, the
+    // three-dot menu offers Disable/Enable and Remove (disconnect).
+    function disabledMap() {
+        const raw = disabledStore && disabledStore.Get ? disabledStore.Get() : null;
+        return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    }
+
+    function isDisabled(id) {
+        return disabledMap()[id] === true;
+    }
+
+    function setDisabled(id, value) {
+        if (!disabledStore || !disabledStore.Set) return;
+        const map = disabledMap();
+        if (value) map[id] = true;
+        else delete map[id];
+        disabledStore.Set(map);
+        fire();
+    }
+
     async function cardMenu(item, index) {
-        const github = item && item.id === "github";
+        if (!item) return;
+        const github = item.id === "github";
         const linked = github
             ? state.github.status === "connected"
-            : Boolean(state.account && state.account.linkedPlugin === (item && item.name));
+            : Boolean(state.account && (state.account.linkedPlugin === item.name || state.account.linkedPlugin === item.id));
         if (!linked) {
             openLink(item);
             return;
         }
         const installed = installedOf(item.id);
-        const lifecycle = installed && installed.lifecycle;
-        const disabled = lifecycle === "Disabled" || lifecycle === "Installed" || lifecycle === "Failed";
+        const disabled = isDisabled(item.id)
+            || (installed && (installed.lifecycle === "Disabled" || installed.lifecycle === "Installed" || installed.lifecycle === "Failed"));
         const items = [
             {
                 id: disabled ? "enable" : "disable",
@@ -1102,10 +1122,12 @@ module.exports = plugin.defineWindow((ctx) => {
             label: String(item.name),
         });
         if (choice === "remove") {
+            setDisabled(item.id, false);
             if (github) disconnectGithub();
             else unlinkAccount();
         } else if (choice === "enable" || choice === "disable") {
-            act(item.id, choice);
+            setDisabled(item.id, choice === "disable");
+            if (installed) act(item.id, choice);
         }
     }
 
@@ -1519,6 +1541,7 @@ module.exports = plugin.defineWindow((ctx) => {
         exchangeLinkCode,
         unlinkAccount,
         installedOf,
+        isDisabled,
         connectGithub,
         cancelGithubConnect,
         githubTokenEditor: githubToken,
