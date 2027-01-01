@@ -12,7 +12,7 @@ pub const EXE: &str = "opencode-desktop.exe";
 /// The app's packaged library beside [`EXE`] (`apps/desktop-thin` + `apps/desktop-library`).
 pub const DLL: &str = "opencode-desktop.dll";
 /// Display publisher name shown in Apps & features and PE `CompanyName`.
-pub const PUBLISHER: &str = "Censor";
+pub const PUBLISHER: &str = "Devify";
 pub const HOMEPAGE: &str = "https://opencode.ai";
 /// The official scheme and channel app IDs from `packages/desktop/electron-builder.config.ts`.
 pub const OPENCODE_SCHEME: &str = "opencode";
