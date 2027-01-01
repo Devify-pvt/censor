@@ -5,6 +5,14 @@
 
 const ui = require("@opencode/ui");
 const DEVIFY_LOGO = require("./devify_logo");
+const LOCAL_ICONS = require("./plugin_icons");
+
+// Keep every Marketplace card the same height regardless of description length.
+const CARD_DESCRIPTION_LIMIT = 104;
+function clampDescription(value) {
+    const text = String(value || "").replace(/\s+/g, " ").trim();
+    return text.length > CARD_DESCRIPTION_LIMIT ? text.slice(0, CARD_DESCRIPTION_LIMIT - 1).trimEnd() + "…" : text;
+}
 
 const publisherLabel = (name) => {
     const text = String(name || "Devify");
@@ -302,6 +310,12 @@ function logo(item) {
             ui.icon("github", { size: 22, color: "text-chrome" }),
         ]);
     }
+    const localIcon = LOCAL_ICONS[item.id];
+    if (localIcon) {
+        return ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "surface-1" }, [
+            ui.image({ src: localIcon, w: 28, h: 28, fit: "contain" }),
+        ]);
+    }
     const src = typeof item.icon === "string" && /^https?:\/\//.test(item.icon)
         ? item.icon
         : typeof item.logo === "string" && /^https?:\/\//.test(item.logo)
@@ -370,8 +384,10 @@ function catalogRow(env, item, i) {
             gap: 12,
             px: 12,
             py: 10,
+            h: 92,
             radius: 12,
             align: "center",
+            clip: true,
             role: "button",
             label: String(item.name),
             hover: "surface-hover",
@@ -387,7 +403,7 @@ function catalogRow(env, item, i) {
                     item.bundled ? ui.badge({ text: env.I18n.T("marketplace.bundled"), variant: "subtle" }) : null,
                     item.linkable ? ui.badge({ text: env.I18n.T("marketplace.integration"), variant: "accent" }) : null,
                 ]),
-                ui.text(String(item.description || item.tagline || ""), { ...MUTED, w: "full", shrink: true, minW: 0, wrap: true }),
+                ui.text(clampDescription(item.description || item.tagline || ""), { ...MUTED, w: "full", shrink: true, minW: 0, wrap: true }),
             ]),
             right,
         ],
@@ -445,7 +461,7 @@ function catalogDetails(env, item) {
     const publisher = item.publisher || {};
     const publisherName = publisherLabel(publisher.name || item.publisherName || publisher.id || item.publisher || "Devify");
     const scopes = Array.isArray(item.linkScopes) ? item.linkScopes : [];
-    const linked = env.state && env.state.account && env.state.account.linkedPlugin === item.name;
+    const linked = env.state && env.state.account && (env.state.account.linkedPlugin === item.name || env.state.account.linkedPlugin === item.id || env.state.account.pluginId === item.id);
     const linkErr = env.state && env.state.action && env.state.action.id === "link" && env.state.action.status === "failed"
         ? env.state.action.error
         : null;
@@ -483,7 +499,7 @@ function catalogDetails(env, item) {
         item.linkable
             ? ui.col({ w: "full", gap: 8 }, [
                 ui.text(env.I18n.T("marketplace.link.hint"), MUTED),
-                ui.row({ gap: 8, align: "center", shrink: true }, [
+                ui.row({ key: "link-code-row", w: "full", gap: 8, align: "center" }, [
                     ui.button({
                         key: "link-open",
                         text: env.I18n.T("action.link"),
@@ -491,18 +507,20 @@ function catalogDetails(env, item) {
                         size: "small",
                         onPress: () => env.openLink(item),
                     }),
-                    ui.field({
-                        key: "link-code",
-                        editor: env.linkCode,
-                        placeholder: env.I18n.T("marketplace.link.code"),
-                        label: env.I18n.T("marketplace.link.code"),
-                        size: "small",
-                        grow: 1,
-                    }),
+                    ui.box({ key: "link-code-wrap", grow: 1, shrink: true, minW: 0 }, [
+                        ui.field({
+                            key: "link-code",
+                            editor: env.linkCode,
+                            placeholder: env.I18n.T("marketplace.link.code"),
+                            label: env.I18n.T("marketplace.link.code"),
+                            size: "small",
+                            w: "full",
+                        }),
+                    ]),
                     ui.button({
                         key: "link-exchange",
                         text: env.I18n.T("action.connect"),
-                        variant: "ghost-muted",
+                        variant: "neutral",
                         size: "small",
                         disabled: linking,
                         onPress: () => env.exchangeLinkCode(),

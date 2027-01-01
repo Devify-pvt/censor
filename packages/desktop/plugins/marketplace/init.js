@@ -199,8 +199,9 @@ module.exports = plugin.defineWindow((ctx) => {
             timeout: 20,
         });
         if (!res.ok) {
-            const detail = res.json && (res.json.message || res.json.error || res.json._tag);
-            throw Object.assign(new Error(detail || res.error || `HTTP ${res.status}`), {
+            const detail = res.json
+                && (res.json.message || (res.json.error && (res.json.error.message || res.json.error)) || res.json._tag);
+            throw Object.assign(new Error(typeof detail === "string" && detail ? detail : (res.error || `HTTP ${res.status}`)), {
                 body: res.json,
                 status: res.status,
             });
@@ -683,15 +684,19 @@ module.exports = plugin.defineWindow((ctx) => {
         const bundledEntries = Array.isArray(bundled && bundled.entries) ? bundled.entries : [];
         const seen = new Set();
         const entries = [];
+        // Google Workspace integrations are not offered in the desktop Marketplace.
+        const isGooglePlugin = (n) =>
+            /^(google|gmail|youtube|blogger|gemini|classroom|gworkspace)/i.test(n.id || "")
+            || /\b(google|gmail|youtube|blogger|gemini|classroom)\b/i.test(n.name || "");
         for (const entry of webEntries) {
             const n = normalizeEntry(entry);
-            if (!n || n.bundled || seen.has(n.id)) continue;
+            if (!n || n.bundled || isGooglePlugin(n) || seen.has(n.id)) continue;
             seen.add(n.id);
             entries.push(n);
         }
         for (const entry of bundledEntries) {
             const n = normalizeEntry(entry);
-            if (!n || n.bundled || seen.has(n.id)) continue;
+            if (!n || n.bundled || isGooglePlugin(n) || seen.has(n.id)) continue;
             seen.add(n.id);
             entries.push({ ...n });
         }
@@ -1056,6 +1061,10 @@ module.exports = plugin.defineWindow((ctx) => {
     githubSearch.Changed.Connect((text) => {
         state.github.repoQuery = text;
         fire();
+    });
+    linkCode.Changed.Connect(() => fire());
+    linkCode.Submitted.Connect(() => {
+        exchangeLinkCode();
     });
 
     async function exchangeLinkCode() {
