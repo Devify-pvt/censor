@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console-কে প্রতিস্থাপন করে",
   "settings.extensions.console.temporary": "সুইচগুলো বর্তমান প্রকল্পের MCP সংযোগ সাময়িকভাবে নিয়ন্ত্রণ করে, আপনার Console পছন্দ নয়। সার্ভার কনফিগারেশনের পরিবর্তন এগুলোকে পুনরায় সংযুক্ত করতে পারে।",
   "settings.extensions.description": "এই সার্ভারে উপলভ্য এক্সটেনশন পরিচালনা করুন",
-  "settings.extensions.manageConfig": "opencode.json-এ পরিচালনা করুন",
+  "settings.extensions.manageConfig": "Censor.json-এ পরিচালনা করুন",
   "settings.extensions.plugins.loadFailed": "প্লাগইন লোড করা যায়নি",
   "settings.extensions.sources.loadFailed": "এক্সটেনশনের উৎস লোড করা যায়নি",
   "settings.extensions.tab.mcps": "MCPs",

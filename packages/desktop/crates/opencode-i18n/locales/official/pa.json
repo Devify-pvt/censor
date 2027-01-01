@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console دی تھاں لیندا اے",
   "settings.extensions.console.temporary": "سوئچ موجودہ پروجیکٹ لئی MCP کنکشناں نوں عارضی طور تے کنٹرول کردے نیں، تہاڈیاں Console ترجیحاں نوں نئیں۔ سرور کنفگریشن دیاں تبدیلیاں اوہناں نوں دوبارہ جوڑ سکدیاں نیں۔",
   "settings.extensions.description": "اس سرور تے دستیاب ایکسٹینشن سنبھالو",
-  "settings.extensions.manageConfig": "opencode.json چ سنبھالو",
+  "settings.extensions.manageConfig": "Censor.json چ سنبھالو",
   "settings.extensions.plugins.loadFailed": "پلگ ان لوڈ نئیں ہو سکے",
   "settings.extensions.sources.loadFailed": "ایکسٹینشن دے سورس لوڈ نئیں ہو سکے",
   "settings.extensions.tab.mcps": "MCPs",

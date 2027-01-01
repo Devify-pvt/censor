@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Menggantikan Censor Console",
   "settings.extensions.console.temporary": "Sakelar mengendalikan koneksi MCP untuk proyek saat ini secara sementara, bukan preferensi Console Anda. Perubahan konfigurasi server dapat menghubungkannya kembali.",
   "settings.extensions.description": "Kelola ekstensi yang tersedia di server ini",
-  "settings.extensions.manageConfig": "Kelola di opencode.json",
+  "settings.extensions.manageConfig": "Kelola di Censor.json",
   "settings.extensions.plugins.loadFailed": "Tidak dapat memuat plugin",
   "settings.extensions.sources.loadFailed": "Tidak dapat memuat sumber ekstensi",
   "settings.extensions.tab.mcps": "MCP",

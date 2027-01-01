@@ -1966,7 +1966,7 @@
   "settings.extensions.console.replaced": "Replaces OpenCode Console",
   "settings.extensions.console.temporary": "Switches temporarily control MCP connections for the current project, not your Console preferences. Server configuration changes can reconnect them.",
   "settings.extensions.description": "Manage extensions available on this server",
-  "settings.extensions.manageConfig": "Manage in opencode.json",
+  "settings.extensions.manageConfig": "Manage in Censor.json",
   "settings.extensions.plugins.loadFailed": "Could not load plugins",
   "settings.extensions.sources.loadFailed": "Could not load extension sources",
   "settings.extensions.tab.mcps": "MCPs",

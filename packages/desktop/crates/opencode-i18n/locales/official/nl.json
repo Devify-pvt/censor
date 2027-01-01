@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Vervangt Censor Console",
   "settings.extensions.console.temporary": "Schakelaars bepalen tijdelijk de MCP-verbindingen voor het huidige project, niet je Console-voorkeuren. Wijzigingen in de serverconfiguratie kunnen ze opnieuw verbinden.",
   "settings.extensions.description": "Beheer extensies die beschikbaar zijn op deze server",
-  "settings.extensions.manageConfig": "Beheer in opencode.json",
+  "settings.extensions.manageConfig": "Beheer in Censor.json",
   "settings.extensions.plugins.loadFailed": "Kan plug-ins niet laden",
   "settings.extensions.sources.loadFailed": "Kan extensiebronnen niet laden",
   "settings.extensions.tab.mcps": "MCP's",

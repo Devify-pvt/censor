@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console-yň ornuny tutýar",
   "settings.extensions.console.temporary": "Açarlar Console sazlamalaryňyzy däl-de, häzirki taslama üçin MCP birikmelerini wagtlaýyn dolandyrýar. Serwer konfigurasiýasynyň üýtgemegi olary gaýtadan birikdirip biler.",
   "settings.extensions.description": "Bu serwerde elýeterli giňeltmeleri dolandyryň",
-  "settings.extensions.manageConfig": "opencode.json-da dolandyryň",
+  "settings.extensions.manageConfig": "Censor.json-da dolandyryň",
   "settings.extensions.plugins.loadFailed": "Pluginleri ýükläp bolmady",
   "settings.extensions.sources.loadFailed": "Giňeltme çeşmelerini ýükläp bolmady",
   "settings.extensions.tab.mcps": "MCP-ler",

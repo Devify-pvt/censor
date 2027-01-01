@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "ແທນທີ່ Censor Console",
   "settings.extensions.console.temporary": "ສະວິດຈະຄວບຄຸມການເຊື່ອມຕໍ່ MCP ຊົ່ວຄາວສຳລັບໂຄງການປັດຈຸບັນ, ບໍ່ແມ່ນຄ່າກຳນົດ Console ຂອງທ່ານ. ການປ່ຽນແປງການຕັ້ງຄ່າເຊີບເວີອາດເຊື່ອມຕໍ່ພວກມັນຄືນໃໝ່.",
   "settings.extensions.description": "ຈັດການສ່ວນຂະຫຍາຍທີ່ມີຢູ່ໃນເຊີບເວີນີ້",
-  "settings.extensions.manageConfig": "ຈັດການໃນ opencode.json",
+  "settings.extensions.manageConfig": "ຈັດການໃນ Censor.json",
   "settings.extensions.plugins.loadFailed": "ບໍ່ສາມາດໂຫຼດປລັກອິນໄດ້",
   "settings.extensions.sources.loadFailed": "ບໍ່ສາມາດໂຫຼດແຫຼ່ງສ່ວນຂະຫຍາຍໄດ້",
   "settings.extensions.tab.mcps": "MCPs",

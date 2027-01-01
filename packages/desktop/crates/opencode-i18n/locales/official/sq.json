@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Zëvendëson Censor Console",
   "settings.extensions.console.temporary": "Çelësat kontrollojnë përkohësisht lidhjet MCP për projektin aktual, jo preferencat tuaja në Console. Ndryshimet e konfigurimit të serverit mund t'i rilidhin.",
   "settings.extensions.description": "Menaxhoni zgjerimet e disponueshme në këtë server",
-  "settings.extensions.manageConfig": "Menaxho në opencode.json",
+  "settings.extensions.manageConfig": "Menaxho në Censor.json",
   "settings.extensions.plugins.loadFailed": "Shtojcat nuk mund të ngarkoheshin",
   "settings.extensions.sources.loadFailed": "Burimet e zgjerimeve nuk mund të ngarkoheshin",
   "settings.extensions.tab.mcps": "MCP-të",

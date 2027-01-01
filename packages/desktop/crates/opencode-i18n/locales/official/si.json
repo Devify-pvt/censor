@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console ප්‍රතිස්ථාපනය කරයි",
   "settings.extensions.console.temporary": "ස්විච මඟින් වත්මන් ව්‍යාපෘතිය සඳහා MCP සම්බන්ධතා තාවකාලිකව පාලනය කරයි, ඔබගේ Console මනාප නොවේ. සේවාදායක වින්‍යාස වෙනස්කම් මඟින් ඒවා නැවත සම්බන්ධ කළ හැක.",
   "settings.extensions.description": "මෙම සේවාදායකයේ ඇති දිගු කළමනාකරණය කරන්න",
-  "settings.extensions.manageConfig": "opencode.json තුළ කළමනාකරණය කරන්න",
+  "settings.extensions.manageConfig": "Censor.json තුළ කළමනාකරණය කරන්න",
   "settings.extensions.plugins.loadFailed": "ප්ලගීන පූරණය කළ නොහැකි විය",
   "settings.extensions.sources.loadFailed": "දිගු මූලාශ්‍ර පූරණය කළ නොහැකි විය",
   "settings.extensions.tab.mcps": "MCP",

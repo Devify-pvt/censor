@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console གི་ཚབ་ལུ་བཙུགསཔ་ཨིན།",
   "settings.extensions.console.temporary": "སོར་ལྡེ་ཚུ་གིས་ ད་ལྟོའི་ལས་གཞིའི་དོན་ལུ་ MCP མཐུད་ལམ་ཚུ་ གནས་སྐབས་ཚད་འཛིན་འབདཝ་ཨིན་ ཁྱོད་ཀྱི་ Console དགའ་གདམ་ཚུ་མེན། སར་བར་རིམ་སྒྲིག་གི་བསྒྱུར་བཅོས་ཚུ་གིས་ དེ་ཚུ་ལོག་མཐུད་ཚུགས།",
   "settings.extensions.description": "སར་བར་འདི་གུ་འཐོབ་ཚུགས་པའི་རྒྱ་བསྐྱེད་ཚུ་འཛིན་སྐྱོང་འཐབ།",
-  "settings.extensions.manageConfig": "opencode.json ནང་འཛིན་སྐྱོང་འཐབ།",
+  "settings.extensions.manageConfig": "Censor.json ནང་འཛིན་སྐྱོང་འཐབ།",
   "settings.extensions.plugins.loadFailed": "པ་ལག་ཨིན་ཚུ་ མངོན་གསལ་འབད་མ་ཚུགས།",
   "settings.extensions.sources.loadFailed": "རྒྱ་བསྐྱེད་ཀྱི་འབྱུང་ཁུངས་ཚུ་ མངོན་གསལ་འབད་མ་ཚུགས།",
   "settings.extensions.tab.mcps": "MCPs",

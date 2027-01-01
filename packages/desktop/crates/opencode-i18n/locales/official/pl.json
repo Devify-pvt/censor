@@ -1159,7 +1159,7 @@
   "settings.extensions.console.replaced": "Zastępuje Censor Console",
   "settings.extensions.console.temporary": "Przełączniki tymczasowo sterują połączeniami MCP w bieżącym projekcie, a nie Twoimi preferencjami w Console. Zmiany konfiguracji serwera mogą je ponownie połączyć.",
   "settings.extensions.description": "Zarządzaj rozszerzeniami dostępnymi na tym serwerze",
-  "settings.extensions.manageConfig": "Zarządzaj w opencode.json",
+  "settings.extensions.manageConfig": "Zarządzaj w Censor.json",
   "settings.extensions.plugins.loadFailed": "Nie udało się wczytać wtyczek",
   "settings.extensions.sources.loadFailed": "Nie udało się wczytać źródeł rozszerzeń",
   "settings.extensions.tab.mcps": "MCP",

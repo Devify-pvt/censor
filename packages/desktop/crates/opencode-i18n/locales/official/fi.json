@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Korvaa Censor Consolen",
   "settings.extensions.console.temporary": "Kytkimet ohjaavat tilapäisesti nykyisen projektin MCP-yhteyksiä, eivät Console-asetuksiasi. Palvelimen määritysmuutokset voivat yhdistää ne uudelleen.",
   "settings.extensions.description": "Hallinnoi tällä palvelimella saatavilla olevia laajennuksia",
-  "settings.extensions.manageConfig": "Hallinnoi osoitteessa opencode.json",
+  "settings.extensions.manageConfig": "Hallinnoi osoitteessa Censor.json",
   "settings.extensions.plugins.loadFailed": "Laajennuksia ei voitu ladata",
   "settings.extensions.sources.loadFailed": "Laajennusten lähteitä ei voitu ladata",
   "settings.extensions.tab.mcps": "MCP:t",

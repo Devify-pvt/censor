@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Thay thế Censor Console",
   "settings.extensions.console.temporary": "Công tắc tạm thời điều khiển kết nối MCP cho dự án hiện tại, không phải tùy chọn Console của bạn. Thay đổi cấu hình máy chủ có thể kết nối lại chúng.",
   "settings.extensions.description": "Quản lý tiện ích mở rộng có sẵn trên máy chủ này",
-  "settings.extensions.manageConfig": "Quản lý trong opencode.json",
+  "settings.extensions.manageConfig": "Quản lý trong Censor.json",
   "settings.extensions.plugins.loadFailed": "Không thể tải plugin",
   "settings.extensions.sources.loadFailed": "Không thể tải nguồn tiện ích mở rộng",
   "settings.extensions.tab.mcps": "MCP",

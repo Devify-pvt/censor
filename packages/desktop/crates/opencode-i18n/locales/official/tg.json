@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Ҷойи Censor Console-ро мегирад",
   "settings.extensions.console.temporary": "Гузарандаҳо пайвастҳои MCP-ро барои лоиҳаи ҷорӣ муваққатан идора мекунанд, на афзалиятҳои Console-и шуморо. Тағйироти конфигуратсияи сервер метавонад онҳоро аз нав пайваст кунад.",
   "settings.extensions.description": "Васеъкуниҳои дар ин сервер дастрасро идора кунед",
-  "settings.extensions.manageConfig": "Дар opencode.json идора кунед",
+  "settings.extensions.manageConfig": "Дар Censor.json идора кунед",
   "settings.extensions.plugins.loadFailed": "Плагинҳоро бор карда натавонист",
   "settings.extensions.sources.loadFailed": "Манбаъҳои васеъкуниро бор карда натавонист",
   "settings.extensions.tab.mcps": "MCP-ҳо",

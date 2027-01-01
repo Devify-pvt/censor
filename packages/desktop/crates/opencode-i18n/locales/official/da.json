@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Erstatter Censor Console",
   "settings.extensions.console.temporary": "Kontakterne styrer midlertidigt MCP-forbindelser for det aktuelle projekt, ikke dine Console-præferencer. Ændringer i serverkonfigurationen kan genforbinde dem.",
   "settings.extensions.description": "Administrer udvidelser, der er tilgængelige på denne server",
-  "settings.extensions.manageConfig": "Administrer i opencode.json",
+  "settings.extensions.manageConfig": "Administrer i Censor.json",
   "settings.extensions.plugins.loadFailed": "Kunne ikke indlæse plugins",
   "settings.extensions.sources.loadFailed": "Kunne ikke indlæse udvidelseskilder",
   "settings.extensions.tab.mcps": "MCP'er",

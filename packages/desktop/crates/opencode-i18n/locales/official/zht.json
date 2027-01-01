@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "取代 Censor Console",
   "settings.extensions.console.temporary": "開關只會暫時控制目前專案的 MCP 連線，不會變更你的 Console 偏好設定。伺服器設定變更可能會重新連線。",
   "settings.extensions.description": "管理此伺服器上可用的擴充功能",
-  "settings.extensions.manageConfig": "在 opencode.json 中管理",
+  "settings.extensions.manageConfig": "在 Censor.json 中管理",
   "settings.extensions.plugins.loadFailed": "無法載入外掛程式",
   "settings.extensions.sources.loadFailed": "無法載入擴充功能來源",
   "settings.extensions.tab.mcps": "MCP",

@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "ជំនួស Censor Console",
   "settings.extensions.console.temporary": "កុងតាក់គ្រប់គ្រងការតភ្ជាប់ MCP ជាបណ្តោះអាសន្នសម្រាប់គម្រោងបច្ចុប្បន្ន មិនមែនចំណូលចិត្ត Console របស់អ្នកទេ។ ការផ្លាស់ប្តូរការកំណត់រចនាសម្ព័ន្ធម៉ាស៊ីនមេអាចភ្ជាប់វាឡើងវិញ។",
   "settings.extensions.description": "គ្រប់គ្រងផ្នែកបន្ថែមដែលមាននៅលើម៉ាស៊ីនមេនេះ",
-  "settings.extensions.manageConfig": "គ្រប់គ្រងនៅក្នុង opencode.json",
+  "settings.extensions.manageConfig": "គ្រប់គ្រងនៅក្នុង Censor.json",
   "settings.extensions.plugins.loadFailed": "មិនអាចផ្ទុកកម្មវិធីជំនួយបានទេ",
   "settings.extensions.sources.loadFailed": "មិនអាចផ្ទុកប្រភពផ្នែកបន្ថែមបានទេ",
   "settings.extensions.tab.mcps": "MCPs",

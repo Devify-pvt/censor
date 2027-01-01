@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console'un yerini alır",
   "settings.extensions.console.temporary": "Anahtarlar, Console tercihlerinizi değil, geçerli projenin MCP bağlantılarını geçici olarak kontrol eder. Sunucu yapılandırması değişiklikleri bunları yeniden bağlayabilir.",
   "settings.extensions.description": "Bu sunucuda kullanılabilen uzantıları yönetin",
-  "settings.extensions.manageConfig": "opencode.json içinde yönet",
+  "settings.extensions.manageConfig": "Censor.json içinde yönet",
   "settings.extensions.plugins.loadFailed": "Eklentiler yüklenemedi",
   "settings.extensions.sources.loadFailed": "Uzantı kaynakları yüklenemedi",
   "settings.extensions.tab.mcps": "MCP'ler",

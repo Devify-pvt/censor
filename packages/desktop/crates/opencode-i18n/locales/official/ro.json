@@ -1139,7 +1139,7 @@
   "settings.extensions.console.replaced": "Înlocuiește Censor Console",
   "settings.extensions.console.temporary": "Comutatoarele controlează temporar conexiunile MCP pentru proiectul curent, nu preferințele tale din Console. Modificările configurației serverului le pot reconecta.",
   "settings.extensions.description": "Gestionează extensiile disponibile pe acest server",
-  "settings.extensions.manageConfig": "Gestionează în opencode.json",
+  "settings.extensions.manageConfig": "Gestionează în Censor.json",
   "settings.extensions.plugins.loadFailed": "Nu s-au putut încărca pluginurile",
   "settings.extensions.sources.loadFailed": "Nu s-au putut încărca sursele extensiilor",
   "settings.extensions.tab.mcps": "MCP-uri",

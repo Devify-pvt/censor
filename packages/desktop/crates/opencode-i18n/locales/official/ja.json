@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Consoleを置き換えます",
   "settings.extensions.console.temporary": "スイッチは現在のプロジェクトのMCP接続を一時的に制御するもので、Consoleの設定は変更しません。サーバー設定が変更されると再接続される場合があります。",
   "settings.extensions.description": "このサーバーで利用可能な拡張機能を管理します",
-  "settings.extensions.manageConfig": "opencode.jsonで管理",
+  "settings.extensions.manageConfig": "Censor.jsonで管理",
   "settings.extensions.plugins.loadFailed": "プラグインを読み込めませんでした",
   "settings.extensions.sources.loadFailed": "拡張機能のソースを読み込めませんでした",
   "settings.extensions.tab.mcps": "MCP",

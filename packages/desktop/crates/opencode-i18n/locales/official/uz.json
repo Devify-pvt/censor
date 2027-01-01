@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console o‘rnini bosadi",
   "settings.extensions.console.temporary": "Kalitlar Console sozlamalaringizni emas, joriy loyiha uchun MCP ulanishlarini vaqtincha boshqaradi. Server konfiguratsiyasidagi o‘zgarishlar ularni qayta ulashi mumkin.",
   "settings.extensions.description": "Ushbu serverda mavjud kengaytmalarni boshqaring",
-  "settings.extensions.manageConfig": "opencode.json faylida boshqarish",
+  "settings.extensions.manageConfig": "Censor.json faylida boshqarish",
   "settings.extensions.plugins.loadFailed": "Plaginlarni yuklab bo‘lmadi",
   "settings.extensions.sources.loadFailed": "Kengaytma manbalarini yuklab bo‘lmadi",
   "settings.extensions.tab.mcps": "MCP-lar",

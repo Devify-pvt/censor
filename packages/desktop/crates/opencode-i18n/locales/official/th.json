@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "แทนที่ Censor Console",
   "settings.extensions.console.temporary": "สวิตช์จะควบคุมการเชื่อมต่อ MCP สำหรับโปรเจกต์ปัจจุบันชั่วคราว ไม่ใช่ค่ากำหนด Console ของคุณ การเปลี่ยนแปลงการกำหนดค่าเซิร์ฟเวอร์อาจทำให้เชื่อมต่อใหม่",
   "settings.extensions.description": "จัดการส่วนขยายที่พร้อมใช้งานบนเซิร์ฟเวอร์นี้",
-  "settings.extensions.manageConfig": "จัดการใน opencode.json",
+  "settings.extensions.manageConfig": "จัดการใน Censor.json",
   "settings.extensions.plugins.loadFailed": "โหลดปลั๊กอินไม่ได้",
   "settings.extensions.sources.loadFailed": "โหลดแหล่งที่มาของส่วนขยายไม่ได้",
   "settings.extensions.tab.mcps": "MCPs",

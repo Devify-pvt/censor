@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Ersätter Censor Console",
   "settings.extensions.console.temporary": "Reglagen styr tillfälligt MCP-anslutningar för det aktuella projektet, inte dina Console-inställningar. Ändringar i serverkonfigurationen kan återansluta dem.",
   "settings.extensions.description": "Hantera tillägg som är tillgängliga på den här servern",
-  "settings.extensions.manageConfig": "Hantera i opencode.json",
+  "settings.extensions.manageConfig": "Hantera i Censor.json",
   "settings.extensions.plugins.loadFailed": "Det gick inte att läsa in plugins",
   "settings.extensions.sources.loadFailed": "Det gick inte att läsa in tilläggskällor",
   "settings.extensions.tab.mcps": "MCP:er",

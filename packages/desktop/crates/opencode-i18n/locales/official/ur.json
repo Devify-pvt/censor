@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console کی جگہ لیتا ہے",
   "settings.extensions.console.temporary": "سوئچز موجودہ پروجیکٹ کے MCP کنکشنز کو عارضی طور پر کنٹرول کرتے ہیں، آپ کی Console ترجیحات کو نہیں۔ سرور کنفیگریشن میں تبدیلیاں انہیں دوبارہ منسلک کر سکتی ہیں۔",
   "settings.extensions.description": "اس سرور پر دستیاب ایکسٹینشنز کا نظم کریں",
-  "settings.extensions.manageConfig": "opencode.json میں نظم کریں",
+  "settings.extensions.manageConfig": "Censor.json میں نظم کریں",
   "settings.extensions.plugins.loadFailed": "پلگ انز لوڈ نہیں ہو سکے",
   "settings.extensions.sources.loadFailed": "ایکسٹینشن کے ماخذ لوڈ نہیں ہو سکے",
   "settings.extensions.tab.mcps": "MCPs",

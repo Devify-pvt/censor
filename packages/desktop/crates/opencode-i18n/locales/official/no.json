@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Erstatter Censor Console",
   "settings.extensions.console.temporary": "Bryterne styrer MCP-tilkoblinger midlertidig for gjeldende prosjekt, ikke Console-preferansene dine. Endringer i serverkonfigurasjonen kan koble dem til igjen.",
   "settings.extensions.description": "Administrer utvidelser som er tilgjengelige på denne serveren",
-  "settings.extensions.manageConfig": "Administrer i opencode.json",
+  "settings.extensions.manageConfig": "Administrer i Censor.json",
   "settings.extensions.plugins.loadFailed": "Kunne ikke laste inn programtillegg",
   "settings.extensions.sources.loadFailed": "Kunne ikke laste inn utvidelseskilder",
   "settings.extensions.tab.mcps": "MCP-er",

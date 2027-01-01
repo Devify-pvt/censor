@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Kemur í staðin fyri Censor Console",
   "settings.extensions.console.temporary": "Skiftini stýra MCP-sambondum fyri núverandi verkætlanina fyri eina tíð, ikki Console-sertokkunum hjá tær. Broytingar í ambætarauppsetingini kunnu knýta tey saman aftur.",
   "settings.extensions.description": "Umsit víðkanir, sum eru tøkar á hesum ambætaranum",
-  "settings.extensions.manageConfig": "Umsit í opencode.json",
+  "settings.extensions.manageConfig": "Umsit í Censor.json",
   "settings.extensions.plugins.loadFailed": "Kundi ikki heinta tilskot",
   "settings.extensions.sources.loadFailed": "Kundi ikki heinta keldur til víðkanir",
   "settings.extensions.tab.mcps": "MCP-ar",

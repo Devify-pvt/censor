@@ -16,7 +16,7 @@ use rune::{El, Icon, TextStyle, Tx, col, icon, row, text};
 use rune_theme_opencode::icons as ic;
 use serde_json::Value;
 
-use super::console_link::{ConsoleSources, console_signed_in, load_failed, mcp_row_parts, skill_name, skills_link};
+use super::console_link::{ConsoleSources, console_signed_in, load_failed, mcp_row_parts, skill_name};
 use super::{Page, catalog, header, page};
 use crate::host::SettingsHost;
 use crate::jobs::{SettingsJob, SettingsRequest};
@@ -179,7 +179,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal, x: &Project) -> El {
             // `shared` is sorted and deduplicated by `names`, so membership is a binary search.
             let own = names(s.mcp_servers(&x.directory).unwrap_or_default().iter().filter(|m| shared.binary_search(&m.name).is_err()).map(|m| m.name.clone()).collect());
             let make_rows = |list: &[String], key: &str| catalog(p, key, list.iter().map(|name| mcp_row::<H>(s, p, &x.directory, &st.sources, key, name)).collect());
-            section_with::<H>(s, p, "mcps", manage(p), own.is_empty(), None, split("mcps", &own, &shared, make_rows), st.sources.failed())
+            section_with::<H>(s, p, "mcps", Some(manage(p)), own.is_empty(), None, split("mcps", &own, &shared, make_rows), st.sources.failed())
         }
         Tab::Plugins => {
             let loaded = st.plugins.as_ref().and_then(|r| r.as_ref().ok());
@@ -191,7 +191,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal, x: &Project) -> El {
                 Some(Err(())) => Some(load_failed::<H>(p, "project-plugins-failed", t!("settings.extensions.plugins.loadFailed"), t!("common.retry"), retry_project)),
                 Some(Ok(_)) => None,
             };
-            section_with::<H>(s, p, "plugins", manage(p), loaded.is_some() && own.is_empty(), status, split("plugins", &own, &shared, make_rows), false)
+            section_with::<H>(s, p, "plugins", Some(manage(p)), loaded.is_some() && own.is_empty(), status, split("plugins", &own, &shared, make_rows), false)
         }
         Tab::Skills => {
             let (shared, mut own) = st.skills.clone().unwrap_or_default();
@@ -199,7 +199,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal, x: &Project) -> El {
             let make_rows = |list: &[SkillInfo], key: &str| {
                 catalog(p, key, list.iter().map(|sk| skill_row::<H>(p, &st.sources, signed_in, &format!("{key}-{}", sk.name), sk)).collect())
             };
-            section_with::<H>(s, p, "skills", skills_link::<H>(p, BODY), own.is_empty(), None, split("skills", &own, &shared, make_rows), st.sources.failed())
+            section_with::<H>(s, p, "skills", None, own.is_empty(), None, split("skills", &own, &shared, make_rows), st.sources.failed())
         }
         Tab::Lsps => lsps::<H>(p, st.lsps.as_ref()),
     };
@@ -302,7 +302,7 @@ fn tabs<H: SettingsHost + 'static>(p: &Pal, on: Tab) -> El {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn section_with<H: SettingsHost + 'static>(s: &H, p: &Pal, kind: &str, action: El, empty: bool, status: Option<El>, cards: Cards, sources_failed: bool) -> El {
+fn section_with<H: SettingsHost + 'static>(s: &H, p: &Pal, kind: &str, action: Option<El>, empty: bool, status: Option<El>, cards: Cards, sources_failed: bool) -> El {
     let (own_card, shared_count, shared_card) = cards;
     let (none, none_about) = match kind {
         "mcps" => (t!("project.settings.extensions.empty.mcps.title"), t!("project.settings.extensions.empty.mcps.description")),
@@ -321,7 +321,7 @@ fn section_with<H: SettingsHost + 'static>(s: &H, p: &Pal, kind: &str, action: E
     c.children(sources_failed.then(failed))
 }
 
-fn section_header(p: &Pal, title: &'static str, about: Option<&'static str>, action: El) -> El {
+fn section_header(p: &Pal, title: &'static str, about: Option<&'static str>, action: Option<El>) -> El {
     let copy = col()
         .grow(1.0)
         .shrink()
@@ -329,7 +329,7 @@ fn section_header(p: &Pal, title: &'static str, about: Option<&'static str>, act
         .gap(6.0)
         .child(text(title).font(HEAD).color(p.text).wrap())
         .children(about.map(|a| text(a).font(BODY).color(p.muted).wrap()));
-    row().w_full().gap(16.0).items_start().child(copy).child(action)
+    row().w_full().gap(16.0).items_start().child(copy).children(action)
 }
 
 fn plain_row(p: &Pal, key: &str, glyph: &'static Icon, name: &str) -> El {
@@ -352,7 +352,7 @@ fn lsps<H: SettingsHost + 'static>(p: &Pal, read: Option<&Result<(bool, Vec<Lsp>
         (true, false) => (t!("project.settings.extensions.lsp.empty.title"), Some(t!("project.settings.extensions.lsp.empty.description"))),
         _ => (t!("project.settings.extensions.lsp.configured"), None),
     };
-    let head = section_header(p, title, about, text(t!("project.settings.extensions.lsp.description")).font(BODY).color(p.muted));
+    let head = section_header(p, title, about, Some(text(t!("project.settings.extensions.lsp.description")).font(BODY).color(p.muted)));
     let mut c = col().key("project-settings-extension-lsps").w_full().gap(16.0).child(head);
     match read {
         None => c = c.child(text(t!("common.loading")).font(BODY).color(p.muted)),

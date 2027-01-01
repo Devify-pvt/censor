@@ -1159,7 +1159,7 @@
   "settings.extensions.console.replaced": "Nahrádza Censor Console",
   "settings.extensions.console.temporary": "Prepínače dočasne ovládajú MCP pripojenia pre aktuálny projekt, nie vaše predvoľby v Console. Zmeny konfigurácie servera ich môžu znova pripojiť.",
   "settings.extensions.description": "Spravujte rozšírenia dostupné na tomto serveri",
-  "settings.extensions.manageConfig": "Spravujte v opencode.json",
+  "settings.extensions.manageConfig": "Spravujte v Censor.json",
   "settings.extensions.plugins.loadFailed": "Pluginy sa nepodarilo načítať",
   "settings.extensions.sources.loadFailed": "Zdroje rozšírení sa nepodarilo načítať",
   "settings.extensions.tab.mcps": "MCP",

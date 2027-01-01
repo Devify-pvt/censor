@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "ანაცვლებს Censor Console-ს",
   "settings.extensions.console.temporary": "გადამრთველები დროებით მართავს MCP კავშირებს მიმდინარე პროექტისთვის და არა თქვენს Console-ის პარამეტრებს. სერვერის კონფიგურაციის ცვლილებებმა შეიძლება ისინი ხელახლა დააკავშიროს.",
   "settings.extensions.description": "მართეთ ამ სერვერზე ხელმისაწვდომი გაფართოებები",
-  "settings.extensions.manageConfig": "მართეთ opencode.json-ში",
+  "settings.extensions.manageConfig": "მართეთ Censor.json-ში",
   "settings.extensions.plugins.loadFailed": "დანამატების ჩატვირთვა ვერ მოხერხდა",
   "settings.extensions.sources.loadFailed": "გაფართოებების წყაროების ჩატვირთვა ვერ მოხერხდა",
   "settings.extensions.tab.mcps": "MCP-ები",

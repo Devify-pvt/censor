@@ -1139,7 +1139,7 @@
   "settings.extensions.console.replaced": "Substitueix Censor Console",
   "settings.extensions.console.temporary": "Els interruptors controlen temporalment les connexions MCP del projecte actual, no les vostres preferències de Console. Els canvis a la configuració del servidor les poden tornar a connectar.",
   "settings.extensions.description": "Gestioneu les extensions disponibles en aquest servidor",
-  "settings.extensions.manageConfig": "Gestiona-ho a opencode.json",
+  "settings.extensions.manageConfig": "Gestiona-ho a Censor.json",
   "settings.extensions.plugins.loadFailed": "No s'han pogut carregar els connectors",
   "settings.extensions.sources.loadFailed": "No s'han pogut carregar les fonts de les extensions",
   "settings.extensions.tab.mcps": "MCP",

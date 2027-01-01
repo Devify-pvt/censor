@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console लाई प्रतिस्थापन गर्छ",
   "settings.extensions.console.temporary": "स्विचहरूले हालको परियोजनाका MCP जडानहरूलाई अस्थायी रूपमा नियन्त्रण गर्छन्, तपाईंका Console प्राथमिकताहरूलाई होइन। सर्भर कन्फिगरेसन परिवर्तनले तिनलाई फेरि जडान गर्न सक्छ।",
   "settings.extensions.description": "यस सर्भरमा उपलब्ध विस्तारहरू व्यवस्थापन गर्नुहोस्",
-  "settings.extensions.manageConfig": "opencode.json मा व्यवस्थापन गर्नुहोस्",
+  "settings.extensions.manageConfig": "Censor.json मा व्यवस्थापन गर्नुहोस्",
   "settings.extensions.plugins.loadFailed": "प्लगइनहरू लोड गर्न सकिएन",
   "settings.extensions.sources.loadFailed": "विस्तारका स्रोतहरू लोड गर्न सकिएन",
   "settings.extensions.tab.mcps": "MCPs",

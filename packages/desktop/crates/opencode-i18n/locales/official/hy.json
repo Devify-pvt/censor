@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Փոխարինում է Censor Console-ին",
   "settings.extensions.console.temporary": "Փոխարկիչները ժամանակավորապես կառավարում են ընթացիկ նախագծի MCP միացումները, ոչ թե ձեր Console նախընտրությունները։ Սերվերի կազմաձևման փոփոխությունները կարող են դրանք վերամիացնել։",
   "settings.extensions.description": "Կառավարեք այս սերվերում հասանելի ընդլայնումները",
-  "settings.extensions.manageConfig": "Կառավարել opencode.json-ում",
+  "settings.extensions.manageConfig": "Կառավարել Censor.json-ում",
   "settings.extensions.plugins.loadFailed": "Չհաջողվեց բեռնել պլագինները",
   "settings.extensions.sources.loadFailed": "Չհաջողվեց բեռնել ընդլայնումների աղբյուրները",
   "settings.extensions.tab.mcps": "MCP-ներ",

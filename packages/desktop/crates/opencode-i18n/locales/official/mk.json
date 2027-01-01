@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Го заменува Censor Console",
   "settings.extensions.console.temporary": "Прекинувачите привремено ги контролираат MCP врските за тековниот проект, а не вашите поставки во Console. Промените во конфигурацијата на серверот можат повторно да ги поврзат.",
   "settings.extensions.description": "Управувајте со екстензии достапни на овој сервер",
-  "settings.extensions.manageConfig": "Управувајте во opencode.json",
+  "settings.extensions.manageConfig": "Управувајте во Censor.json",
   "settings.extensions.plugins.loadFailed": "Приклучоците не можеа да се вчитаат",
   "settings.extensions.sources.loadFailed": "Изворите на екстензии не можеа да се вчитаат",
   "settings.extensions.tab.mcps": "MCPs",

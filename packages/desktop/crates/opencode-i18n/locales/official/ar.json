@@ -1199,7 +1199,7 @@
   "settings.extensions.console.replaced": "يحل محل Censor Console",
   "settings.extensions.console.temporary": "تتحكم مفاتيح التبديل مؤقتًا في اتصالات MCP للمشروع الحالي، وليس في تفضيلاتك في Console. قد تعيد تغييرات تكوين الخادم توصيلها.",
   "settings.extensions.description": "إدارة الملحقات المتاحة على هذا الخادم",
-  "settings.extensions.manageConfig": "إدارة في opencode.json",
+  "settings.extensions.manageConfig": "إدارة في Censor.json",
   "settings.extensions.plugins.loadFailed": "تعذر تحميل الملحقات",
   "settings.extensions.sources.loadFailed": "تعذر تحميل مصادر الملحقات",
   "settings.extensions.tab.mcps": "خوادم MCP",

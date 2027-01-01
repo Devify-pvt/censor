@@ -1140,7 +1140,7 @@
   "settings.extensions.console.replaced": "Zamjenjuje Censor Console",
   "settings.extensions.console.temporary": "Prekidači privremeno upravljaju MCP vezama za trenutačni projekt, a ne vašim postavkama u Consoleu. Promjene konfiguracije poslužitelja mogu ih ponovno povezati.",
   "settings.extensions.description": "Upravljajte proširenjima dostupnim na ovom poslužitelju",
-  "settings.extensions.manageConfig": "Upravljanje u opencode.json",
+  "settings.extensions.manageConfig": "Upravljanje u Censor.json",
   "settings.extensions.plugins.loadFailed": "Nije moguće učitati dodatke",
   "settings.extensions.sources.loadFailed": "Nije moguće učitati izvore proširenja",
   "settings.extensions.tab.mcps": "MCP-ovi",

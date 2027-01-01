@@ -1159,7 +1159,7 @@
   "settings.extensions.console.replaced": "Замінює Censor Console",
   "settings.extensions.console.temporary": "Перемикачі тимчасово керують підключеннями MCP для поточного проєкту, а не вашими налаштуваннями Console. Зміни конфігурації сервера можуть знову їх підключити.",
   "settings.extensions.description": "Керуйте розширеннями, доступними на цьому сервері",
-  "settings.extensions.manageConfig": "Керуйте в opencode.json",
+  "settings.extensions.manageConfig": "Керуйте в Censor.json",
   "settings.extensions.plugins.loadFailed": "Не вдалося завантажити плагіни",
   "settings.extensions.sources.loadFailed": "Не вдалося завантажити джерела розширень",
   "settings.extensions.tab.mcps": "MCP",

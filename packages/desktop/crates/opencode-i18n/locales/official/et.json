@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Asendab Censor Console'i",
   "settings.extensions.console.temporary": "Lülitid juhivad ajutiselt praeguse projekti MCP-ühendusi, mitte sinu Console'i eelistusi. Serveri konfiguratsiooni muudatused võivad need uuesti ühendada.",
   "settings.extensions.description": "Hallake selles serveris saadaolevaid laiendusi",
-  "settings.extensions.manageConfig": "Halda failis opencode.json",
+  "settings.extensions.manageConfig": "Halda failis Censor.json",
   "settings.extensions.plugins.loadFailed": "Pluginaid ei õnnestunud laadida",
   "settings.extensions.sources.loadFailed": "Laienduste allikaid ei õnnestunud laadida",
   "settings.extensions.tab.mcps": "MCP-d",

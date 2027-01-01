@@ -1159,7 +1159,7 @@
   "settings.extensions.console.replaced": "Nadomešča Censor Console",
   "settings.extensions.console.temporary": "Stikala začasno upravljajo povezave MCP za trenutni projekt, ne pa vaših nastavitev v Console. Spremembe konfiguracije strežnika jih lahko znova povežejo.",
   "settings.extensions.description": "Upravljajte razširitve, ki so na voljo na tem strežniku",
-  "settings.extensions.manageConfig": "Upravljajte v opencode.json",
+  "settings.extensions.manageConfig": "Upravljajte v Censor.json",
   "settings.extensions.plugins.loadFailed": "Vtičnikov ni bilo mogoče naložiti",
   "settings.extensions.sources.loadFailed": "Virov razširitev ni bilo mogoče naložiti",
   "settings.extensions.tab.mcps": "MCP-ji",

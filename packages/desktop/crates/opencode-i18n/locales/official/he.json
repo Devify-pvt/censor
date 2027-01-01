@@ -1139,7 +1139,7 @@
   "settings.extensions.console.replaced": "מחליף את Censor Console",
   "settings.extensions.console.temporary": "המתגים שולטים זמנית בחיבורי MCP עבור הפרויקט הנוכחי, ולא בהעדפות Console שלך. שינויים בתצורת השרת עשויים לחבר אותם מחדש.",
   "settings.extensions.description": "נהל הרחבות הזמינות בשרת זה",
-  "settings.extensions.manageConfig": "נהל ב-opencode.json",
+  "settings.extensions.manageConfig": "נהל ב-Censor.json",
   "settings.extensions.plugins.loadFailed": "לא ניתן לטעון תוספים",
   "settings.extensions.sources.loadFailed": "לא ניתן לטעון את מקורות ההרחבות",
   "settings.extensions.tab.mcps": "MCPs",

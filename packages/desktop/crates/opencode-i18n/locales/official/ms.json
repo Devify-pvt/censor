@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Menggantikan Censor Console",
   "settings.extensions.console.temporary": "Suis mengawal sambungan MCP untuk projek semasa buat sementara waktu, bukan keutamaan Console anda. Perubahan konfigurasi pelayan boleh menyambungkannya semula.",
   "settings.extensions.description": "Urus sambungan yang tersedia pada pelayan ini",
-  "settings.extensions.manageConfig": "Urus dalam opencode.json",
+  "settings.extensions.manageConfig": "Urus dalam Censor.json",
   "settings.extensions.plugins.loadFailed": "Tidak dapat memuatkan plugin",
   "settings.extensions.sources.loadFailed": "Tidak dapat memuatkan sumber sambungan",
   "settings.extensions.tab.mcps": "MCP",

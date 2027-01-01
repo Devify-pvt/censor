@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console-u əvəz edir",
   "settings.extensions.console.temporary": "Açarlar Console tərcihlərinizi deyil, cari layihə üçün MCP bağlantılarını müvəqqəti idarə edir. Server konfiqurasiyası dəyişiklikləri onları yenidən qoşa bilər.",
   "settings.extensions.description": "Bu serverdə mövcud olan genişləndirmələri idarə edin",
-  "settings.extensions.manageConfig": "opencode.json-da idarə edin",
+  "settings.extensions.manageConfig": "Censor.json-da idarə edin",
   "settings.extensions.plugins.loadFailed": "Plaginləri yükləmək mümkün olmadı",
   "settings.extensions.sources.loadFailed": "Genişləndirmə mənbələrini yükləmək mümkün olmadı",
   "settings.extensions.tab.mcps": "MCP-lər",

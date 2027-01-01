@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Заменя Censor Console",
   "settings.extensions.console.temporary": "Превключвателите временно управляват MCP връзките за текущия проект, а не предпочитанията ви в Console. Промени в конфигурацията на сървъра могат да ги свържат отново.",
   "settings.extensions.description": "Управление на разширенията, налични на този сървър",
-  "settings.extensions.manageConfig": "Управление в opencode.json",
+  "settings.extensions.manageConfig": "Управление в Censor.json",
   "settings.extensions.plugins.loadFailed": "Плъгините не можаха да бъдат заредени",
   "settings.extensions.sources.loadFailed": "Източниците на разширения не можаха да бъдат заредени",
   "settings.extensions.tab.mcps": "MCPs",

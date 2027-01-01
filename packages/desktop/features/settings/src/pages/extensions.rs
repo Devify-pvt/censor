@@ -19,7 +19,7 @@ use rune::{El, TextStyle, Tx, col, icon, row, rule, text};
 use rune_kit::{ButtonVariant, ControlSize};
 use rune_theme_opencode::icons as ic;
 
-use super::console_link::{ConsoleSources, console_signed_in, load_failed, mcp_row_parts, skill_name, skills_link};
+use super::console_link::{ConsoleSources, console_signed_in, load_failed, mcp_row_parts, skill_name};
 use super::plugin_update::{self, Effect as UpdateEffect, Event as UpdateEvent, State as UpdateState};
 use super::{BODY, ExtensionsTab, LINE, NAME, Page, catalog_with, header_with, page};
 use crate::host::SettingsHost;
@@ -216,7 +216,7 @@ fn extensions_page_frame(
     switcher: Option<El>,
     tabs_el: El,
     tab_id: &'static str,
-    link: El,
+    link: Option<El>,
     content: Vec<El>,
     extra: Option<El>,
 ) -> El {
@@ -234,7 +234,7 @@ fn extensions_page_frame(
                 .shrink()
                 .min_w(0.0),
         )
-        .child(link);
+        .children(link);
     let panel = col()
         .key("settings-extensions-panel")
         .role("tabpanel")
@@ -253,9 +253,9 @@ fn extensions_page_frame(
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     let tab = s.settings_pages().tab;
     let (link, content) = match tab {
-        ExtensionsTab::Mcps => (manage(p), mcps::<H>(s, p)),
-        ExtensionsTab::Plugins => (plugins_header_actions::<H>(s, p), plugins_body::<H>(s, p)),
-        ExtensionsTab::Skills => (skills_link::<H>(p, LINE), skills_body::<H>(s, p)),
+        ExtensionsTab::Mcps => (Some(manage(p)), mcps::<H>(s, p)),
+        ExtensionsTab::Plugins => (Some(plugins_header_actions::<H>(s, p)), plugins_body::<H>(s, p)),
+        ExtensionsTab::Skills => (None, skills_body::<H>(s, p)),
     };
     let extra = (tab == ExtensionsTab::Plugins).then(|| s.plugin_extensions_section(p)).flatten();
     let tab_id = match tab {

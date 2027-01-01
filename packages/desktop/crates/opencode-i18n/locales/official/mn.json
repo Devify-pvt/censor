@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console-ийг орлоно",
   "settings.extensions.console.temporary": "Унтраалга нь таны Console-ийн тохиргоог биш, одоогийн төслийн MCP холболтуудыг түр удирдана. Серверийн тохиргооны өөрчлөлт тэдгээрийг дахин холбож болно.",
   "settings.extensions.description": "Энэ сервер дээр ашиглах боломжтой өргөтгөлүүдийг удирдах",
-  "settings.extensions.manageConfig": "opencode.json дотор удирдах",
+  "settings.extensions.manageConfig": "Censor.json дотор удирдах",
   "settings.extensions.plugins.loadFailed": "Нэмэлтүүдийг ачаалж чадсангүй",
   "settings.extensions.sources.loadFailed": "Өргөтгөлийн эх сурвалжуудыг ачаалж чадсангүй",
   "settings.extensions.tab.mcps": "MCP-үүд",

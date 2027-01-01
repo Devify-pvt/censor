@@ -1139,7 +1139,7 @@
   "settings.extensions.console.replaced": "Sostituisce Censor Console",
   "settings.extensions.console.temporary": "Gli interruttori controllano temporaneamente le connessioni MCP del progetto corrente, non le tue preferenze di Console. Le modifiche alla configurazione del server possono riconnetterle.",
   "settings.extensions.description": "Gestisci le estensioni disponibili su questo server",
-  "settings.extensions.manageConfig": "Gestisci in opencode.json",
+  "settings.extensions.manageConfig": "Gestisci in Censor.json",
   "settings.extensions.plugins.loadFailed": "Impossibile caricare i plugin",
   "settings.extensions.sources.loadFailed": "Impossibile caricare le origini delle estensioni",
   "settings.extensions.tab.mcps": "MCP",

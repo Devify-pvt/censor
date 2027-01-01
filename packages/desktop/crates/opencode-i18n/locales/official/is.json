@@ -1120,7 +1120,7 @@
   "settings.extensions.console.replaced": "Kemur í stað Censor Console",
   "settings.extensions.console.temporary": "Rofarnir stjórna MCP-tengingum tímabundið fyrir núverandi verkefni, ekki Console-kjörstillingunum þínum. Breytingar á stillingum netþjóns geta tengt þær aftur.",
   "settings.extensions.description": "Stjórnaðu viðbótum sem eru tiltækar á þessum netþjóni",
-  "settings.extensions.manageConfig": "Stjórna í opencode.json",
+  "settings.extensions.manageConfig": "Stjórna í Censor.json",
   "settings.extensions.plugins.loadFailed": "Ekki tókst að hlaða viðbótum",
   "settings.extensions.sources.loadFailed": "Ekki tókst að hlaða uppruna viðbóta",
   "settings.extensions.tab.mcps": "MCP",

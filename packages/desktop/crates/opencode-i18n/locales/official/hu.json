@@ -1120,7 +1120,7 @@
   "settings.extensions.console.replaced": "Felülírja az Censor Console-t",
   "settings.extensions.console.temporary": "A kapcsolók ideiglenesen az aktuális projekt MCP-kapcsolatait vezérlik, nem a Console-beállításait. A szerverkonfiguráció módosításai újracsatlakoztathatják őket.",
   "settings.extensions.description": "A szerveren elérhető bővítmények kezelése",
-  "settings.extensions.manageConfig": "Kezelés az opencode.json fájlban",
+  "settings.extensions.manageConfig": "Kezelés az Censor.json fájlban",
   "settings.extensions.plugins.loadFailed": "Nem sikerült betölteni a beépülő modulokat",
   "settings.extensions.sources.loadFailed": "Nem sikerült betölteni a bővítményforrásokat",
   "settings.extensions.tab.mcps": "MCP-k",

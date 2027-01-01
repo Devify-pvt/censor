@@ -1139,7 +1139,7 @@
   "settings.extensions.console.replaced": "Aizstāj Censor Console",
   "settings.extensions.console.temporary": "Slēdži īslaicīgi kontrolē MCP savienojumus pašreizējam projektam, nevis jūsu Console preferences. Servera konfigurācijas izmaiņas var tos atkal savienot.",
   "settings.extensions.description": "Pārvaldiet šajā serverī pieejamos paplašinājumus",
-  "settings.extensions.manageConfig": "Pārvaldīt failā opencode.json",
+  "settings.extensions.manageConfig": "Pārvaldīt failā Censor.json",
   "settings.extensions.plugins.loadFailed": "Neizdevās ielādēt spraudņus",
   "settings.extensions.sources.loadFailed": "Neizdevās ielādēt paplašinājumu avotus",
   "settings.extensions.tab.mcps": "MCP",

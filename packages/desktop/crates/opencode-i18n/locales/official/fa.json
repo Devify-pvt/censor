@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "جایگزین Censor Console می‌شود",
   "settings.extensions.console.temporary": "کلیدها به‌طور موقت اتصال‌های MCP را برای پروژه فعلی کنترل می‌کنند، نه ترجیحات Console شما را. تغییرات پیکربندی سرور ممکن است آن‌ها را دوباره متصل کند.",
   "settings.extensions.description": "مدیریت افزونه‌های موجود در این سرور",
-  "settings.extensions.manageConfig": "مدیریت در opencode.json",
+  "settings.extensions.manageConfig": "مدیریت در Censor.json",
   "settings.extensions.plugins.loadFailed": "بارگیری افزونه‌ها ممکن نشد",
   "settings.extensions.sources.loadFailed": "بارگیری منابع افزونه‌ها ممکن نشد",
   "settings.extensions.tab.mcps": "MCPها",

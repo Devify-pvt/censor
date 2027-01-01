@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Αντικαθιστά το Censor Console",
   "settings.extensions.console.temporary": "Οι διακόπτες ελέγχουν προσωρινά τις συνδέσεις MCP για το τρέχον έργο, όχι τις προτιμήσεις σας στο Console. Αλλαγές στη διαμόρφωση του διακομιστή μπορεί να τις επανασυνδέσουν.",
   "settings.extensions.description": "Διαχείριση επεκτάσεων που είναι διαθέσιμες σε αυτόν τον διακομιστή",
-  "settings.extensions.manageConfig": "Διαχείριση στο opencode.json",
+  "settings.extensions.manageConfig": "Διαχείριση στο Censor.json",
   "settings.extensions.plugins.loadFailed": "Δεν ήταν δυνατή η φόρτωση των πρόσθετων",
   "settings.extensions.sources.loadFailed": "Δεν ήταν δυνατή η φόρτωση των πηγών επεκτάσεων",
   "settings.extensions.tab.mcps": "MCP",

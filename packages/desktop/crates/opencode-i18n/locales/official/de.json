@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Ersetzt Censor Console",
   "settings.extensions.console.temporary": "Schalter steuern MCP-Verbindungen vorübergehend für das aktuelle Projekt, nicht Ihre Console-Einstellungen. Änderungen an der Serverkonfiguration können sie wieder verbinden.",
   "settings.extensions.description": "Verwalten Sie die auf diesem Server verfügbaren Erweiterungen",
-  "settings.extensions.manageConfig": "Verwalten Sie in opencode.json",
+  "settings.extensions.manageConfig": "Verwalten Sie in Censor.json",
   "settings.extensions.plugins.loadFailed": "Plugins konnten nicht geladen werden",
   "settings.extensions.sources.loadFailed": "Erweiterungsquellen konnten nicht geladen werden",
   "settings.extensions.tab.mcps": "MCPs",

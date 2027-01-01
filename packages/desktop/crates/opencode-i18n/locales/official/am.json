@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Consoleን ይተካል",
   "settings.extensions.console.temporary": "መቀያየሪያዎቹ ለአሁኑ ፕሮጀክት የMCP ግንኙነቶችን ለጊዜው ይቆጣጠራሉ እንጂ የConsole ምርጫዎችዎን አይደለም። የአገልጋይ ውቅር ለውጦች እንደገና ሊያገናኟቸው ይችላሉ።",
   "settings.extensions.description": "በዚህ አገልጋይ ላይ የሚገኙ ቅጥያዎችን ያስተዳድሩ",
-  "settings.extensions.manageConfig": "በopencode.json ውስጥ ያስተዳድሩ",
+  "settings.extensions.manageConfig": "በCensor.json ውስጥ ያስተዳድሩ",
   "settings.extensions.plugins.loadFailed": "ተሰኪዎችን መጫን አልተቻለም",
   "settings.extensions.sources.loadFailed": "የቅጥያ ምንጮችን መጫን አልተቻለም",
   "settings.extensions.tab.mcps": "MCPs",

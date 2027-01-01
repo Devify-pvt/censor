@@ -1119,7 +1119,7 @@
   "settings.extensions.console.replaced": "Censor Console ကို အစားထိုးသည်",
   "settings.extensions.console.temporary": "ခလုတ်များသည် သင်၏ Console နှစ်သက်ရာများကို မဟုတ်ဘဲ လက်ရှိပရောဂျက်အတွက် MCP ချိတ်ဆက်မှုများကိုသာ ယာယီထိန်းချုပ်သည်။ ဆာဗာဖွဲ့စည်းမှု ပြောင်းလဲမှုများက ၎င်းတို့ကို ပြန်ချိတ်ဆက်နိုင်သည်။",
   "settings.extensions.description": "ဤဆာဗာတွင် ရနိုင်သော တိုးချဲ့မှုများကို စီမံပါ",
-  "settings.extensions.manageConfig": "opencode.json တွင် စီမံပါ",
+  "settings.extensions.manageConfig": "Censor.json တွင် စီမံပါ",
   "settings.extensions.plugins.loadFailed": "ပလပ်အင်များကို ဖွင့်၍ မရပါ",
   "settings.extensions.sources.loadFailed": "တိုးချဲ့မှု ရင်းမြစ်များကို ဖွင့်၍ မရပါ",
   "settings.extensions.tab.mcps": "MCPs",

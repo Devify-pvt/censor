@@ -1160,7 +1160,7 @@
   "settings.extensions.console.replaced": "Pakeičia Censor Console",
   "settings.extensions.console.temporary": "Jungikliai laikinai valdo dabartinio projekto MCP ryšius, o ne jūsų Console nuostatas. Pakeitus serverio konfigūraciją, jie gali būti vėl prijungti.",
   "settings.extensions.description": "Tvarkykite šiame serveryje pasiekiamus plėtinius",
-  "settings.extensions.manageConfig": "Tvarkyti faile opencode.json",
+  "settings.extensions.manageConfig": "Tvarkyti faile Censor.json",
   "settings.extensions.plugins.loadFailed": "Nepavyko įkelti papildinių",
   "settings.extensions.sources.loadFailed": "Nepavyko įkelti plėtinių šaltinių",
   "settings.extensions.tab.mcps": "MCP",

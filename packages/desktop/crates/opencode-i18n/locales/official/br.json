@@ -1139,7 +1139,7 @@
   "settings.extensions.console.replaced": "Substitui o Censor Console",
   "settings.extensions.console.temporary": "Os botões de alternância controlam temporariamente as conexões MCP do projeto atual, não suas preferências do Console. Alterações na configuração do servidor podem reconectá-las.",
   "settings.extensions.description": "Gerenciar extensões disponíveis neste servidor",
-  "settings.extensions.manageConfig": "Gerenciar em opencode.json",
+  "settings.extensions.manageConfig": "Gerenciar em Censor.json",
   "settings.extensions.plugins.loadFailed": "Não foi possível carregar os plugins",
   "settings.extensions.sources.loadFailed": "Não foi possível carregar as fontes de extensões",
   "settings.extensions.tab.mcps": "MCP",
