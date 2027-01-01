@@ -78,7 +78,7 @@
   "marketplace.web.hint": "Real integrations from censor-ai.web.app that you can link to Censor.",
   "action.cancel": "Cancel",
   "action.refresh": "Refresh",
-  "github.publisher": "Censor",
+  "github.publisher": "Devify",
   "github.connected": "Connected",
   "github.description": "Connect your GitHub account to browse repositories, branches, issues, pull requests and workflows, and make changes from Censor.",
   "github.connect.title": "Connect GitHub",

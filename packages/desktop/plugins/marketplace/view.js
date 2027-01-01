@@ -4,6 +4,12 @@
 // without an active runtime, no verified publisher without the marketplace's own flag.
 
 const ui = require("@opencode/ui");
+const DEVIFY_LOGO = require("./devify_logo");
+
+const publisherLabel = (name) => {
+    const text = String(name || "Devify");
+    return text.toLowerCase() === "censor" ? "Devify" : text;
+};
 
 const view = {};
 
@@ -181,7 +187,7 @@ function installedRow(env, item, i) {
         );
     }
     const publisher = plugin.publisher || {};
-    const meta = [String(plugin.version || ""), publisher.name || publisher.id || ""].filter(Boolean).join(" · ");
+    const meta = [String(plugin.version || ""), publisherLabel(publisher.name || publisher.id || "")].filter(Boolean).join(" · ");
     const operation = item.operation
         ? `${env.I18n.T("operation.label")}: ${item.operation.kind}${item.operation.target ? ` → ${item.operation.target}` : ""}`
         : null;
@@ -437,7 +443,7 @@ function details(env, entry) {
 function catalogDetails(env, item) {
     if (String(item.id) === "github") return githubDetails(env, item);
     const publisher = item.publisher || {};
-    const publisherName = String(publisher.name || item.publisherName || publisher.id || item.publisher || "Censor");
+    const publisherName = publisherLabel(publisher.name || item.publisherName || publisher.id || item.publisher || "Devify");
     const scopes = Array.isArray(item.linkScopes) ? item.linkScopes : [];
     const linked = env.state && env.state.account && env.state.account.linkedPlugin === item.name;
     const linkErr = env.state && env.state.action && env.state.action.id === "link" && env.state.action.status === "failed"
@@ -515,7 +521,7 @@ const FIELD = Object.freeze({ size: "small", grow: 1 });
 function githubDetails(env, item) {
     const g = env.state.github;
     const publisher = item.publisher || {};
-    const publisherName = String(publisher.name || item.publisherName || publisher.id || env.I18n.T("github.publisher"));
+    const publisherName = publisherLabel(publisher.name || item.publisherName || publisher.id || env.I18n.T("github.publisher"));
     const scopes = Array.isArray(item.linkScopes) ? item.linkScopes : [];
     const rows = [
         ui.row({ w: "full", gap: 8, align: "center", shrink: true }, [
@@ -1038,7 +1044,7 @@ function bundledDetails(env, item) {
             ui.badge({ text: env.I18n.T("marketplace.bundled"), variant: "accent" }),
         ]),
         ui.text(String(item.description || ""), BODY),
-        ui.text(`${env.I18n.T("marketplace.publisher")}: ${String(publisher.name || publisher.id || "Censor")}`, MUTED),
+        ui.text(`${env.I18n.T("marketplace.publisher")}: ${publisherLabel(publisher.name || publisher.id || "Devify")}`, MUTED),
         ui.text(
             [
                 `${env.I18n.T("marketplace.requires")}: Censor ${String(item.contract || "")}`,
@@ -1109,9 +1115,6 @@ function publishers(env) {
     const s = env.state.publishers;
     if (s.status === "idle" || s.status === "loading") return loading();
     if (s.status === "failed") return failed(env, s.error, () => env.refreshPublishers());
-    if (s.items.length === 0) {
-        return ui.col(EMPTY, [ui.text(env.I18n.T("publishers.empty"), TITLE), ui.text(env.I18n.T("publishers.empty.hint"), MUTED)]);
-    }
     const q = String(env.state.query || "").trim().toLowerCase();
     const items = q
         ? s.items.filter((key) =>
@@ -1120,45 +1123,43 @@ function publishers(env) {
           )
         : s.items;
     if (items.length === 0) {
-        return ui.col(EMPTY, [ui.text(env.I18n.T("marketplace.empty"), TITLE), ui.text(env.I18n.T("marketplace.empty.hint"), MUTED)]);
+        return ui.col(EMPTY, [ui.text(env.I18n.T("publishers.empty"), TITLE), ui.text(env.I18n.T("publishers.empty.hint"), MUTED)]);
     }
     return ui.col({ w: "full" }, items.map((key, i) => publisherRow(env, key, i)));
 }
 
+// Devify's publisher card: emblem, name and all publisher data in one horizontal row,
+// with no revoke control on desktop.
 function publisherRow(env, key, i) {
-    const busy = env.state.action.status === "running" && env.state.action.id === key.keyID;
-    const error = env.state.action.status === "failed" && env.state.action.id === key.keyID ? env.state.action.error : null;
     const revoked = key.status === "revoked";
-    return ui.col({ ...ROW, key: `publisher-${i}` }, [
-        ui.row({ w: "full", gap: 8, align: "center" }, [
-            ui.text(`${key.publisherName} (${key.publisherID})`, TITLE),
+    const data = [
+        `${env.I18n.T("publisher.keyID")}: ${key.keyID}`,
+        `${env.I18n.T("publisher.fingerprint")}: ${key.fingerprint}`,
+        `${env.I18n.T("publisher.source")}: ${key.source}`,
+        date(key.timeCreated),
+        key.timeRevoked ? `${env.I18n.T("publisher.revokedAt")}: ${date(key.timeRevoked)}` : "",
+    ].filter(Boolean);
+    return ui.row(
+        {
+            ...ROW,
+            key: `publisher-${i}`,
+            gap: 12,
+            align: "center",
+            wrap: true,
+            radius: 12,
+            fill: "surface-1",
+            hover: "surface-hover",
+            hoverTransition: "instant",
+        },
+        [
+            ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "bg-base", shrink: false }, [
+                ui.image({ src: DEVIFY_LOGO, w: 32, h: 32, fit: "contain", label: "Devify" }),
+            ]),
+            ui.text(publisherLabel(key.publisherName), TITLE),
             ui.badge({ text: revoked ? env.I18n.T("publisher.revoked") : env.I18n.T("publisher.trusted"), variant: revoked ? "danger" : "success" }),
-            ui.spacer({ grow: 1 }),
-            revoked
-                ? null
-                : ui.button({
-                      text: env.I18n.T("action.revoke"),
-                      variant: "ghost-muted",
-                      size: "small",
-                      disabled: busy,
-                      onPress: () => env.revokePublisher(key.keyID, `${key.publisherName} (${key.publisherID})`),
-                  }),
-            busy ? ui.loader({ size: 12 }) : null,
-        ]),
-        ui.text(`${env.I18n.T("publisher.keyID")}: ${key.keyID}`, FAINT),
-        ui.text(`${env.I18n.T("publisher.fingerprint")}: ${key.fingerprint}`, FAINT),
-        ui.text(
-            [
-                `${env.I18n.T("publisher.source")}: ${key.source}`,
-                date(key.timeCreated),
-                key.timeRevoked ? `${env.I18n.T("publisher.revokedAt")}: ${date(key.timeRevoked)}` : "",
-            ]
-                .filter(Boolean)
-                .join(" · "),
-            FAINT,
-        ),
-        error ? ui.text(String(error), { ...FAINT, color: "status-danger" }) : null,
-    ]);
+            ...data.map((value, at) => ui.text(value, FAINT, { key: `publisher-data-${at}` })),
+        ],
+    );
 }
 
 function formatSize(size) {

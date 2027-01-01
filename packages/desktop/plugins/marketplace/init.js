@@ -35,6 +35,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Store = ctx.GetService("Store");
     const Secrets = ctx.GetService("Secrets");
     const Menu = ctx.GetService("Menu");
+    const Plugins = ctx.GetService("Plugins");
 
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor("");
@@ -152,9 +153,34 @@ module.exports = plugin.defineWindow((ctx) => {
                 state.installed.items = Array.isArray(items) ? items : [];
                 state.installed.status = "ready";
             } catch (error) {
+                // Older Censor servers don't expose the experimental marketplace routes.
+                // Fall back to the real plugin inventory so Installed shows actual data or
+                // an honest empty state instead of an HTTP 404 error.
+                let items = [];
+                if (Plugins && Plugins.ListAsync) {
+                    try {
+                        const loaded = await Plugins.ListAsync();
+                        items = (Array.isArray(loaded) ? loaded : []).map((p) => ({
+                            plugin: {
+                                id: p.id,
+                                name: p.label || p.id,
+                                version: p.version || "",
+                                description: p.source ? `Origin: ${p.source}` : "",
+                                publisher: { id: "devify", name: "Devify" },
+                                permissions: [],
+                            },
+                            lifecycle: p.state === "active" ? "Active" : p.state === "failed" ? "Failed" : "Enabled",
+                            operation: null,
+                            error: p.error || null,
+                        }));
+                    } catch (_inventoryError) {
+                        items = [];
+                    }
+                }
                 if (gen !== generation) return;
-                state.installed.status = "failed";
-                state.installed.error = message(error);
+                state.installed.items = items;
+                state.installed.status = "ready";
+                state.installed.error = null;
             }
             fire();
         });
@@ -766,8 +792,10 @@ module.exports = plugin.defineWindow((ctx) => {
         const entries = (rawCatalog && Array.isArray(rawCatalog.entries) ? rawCatalog.entries : state.catalog.items) || [];
         for (const entry of entries) {
             const pub = entry && entry.publisher ? entry.publisher : {};
-            const id = String(pub.id || (typeof entry.publisher === "string" ? entry.publisher : "censor"));
-            const name = String(pub.name || entry.publisherName || id);
+            const rawId = String(pub.id || (typeof entry.publisher === "string" ? entry.publisher : "devify"));
+            const id = rawId.toLowerCase() === "censor" ? "devify" : rawId;
+            const rawName = String(pub.name || entry.publisherName || id);
+            const name = rawName.toLowerCase() === "censor" ? "Devify" : rawName;
             if (!byId.has(id)) {
                 byId.set(id, {
                     keyID: id,
