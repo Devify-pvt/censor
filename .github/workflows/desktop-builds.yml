@@ -4,29 +4,24 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Build channel (dev or stable)
+        description: Build channel (stable or dev)
         required: false
-        default: dev
+        default: stable
         type: choice
         options:
-          - dev
           - stable
-      linux_format:
-        description: Linux installer to upload (only one format is uploaded to keep artifacts small)
+          - dev
+      version:
+        description: Desktop version shown by the app (e.g. 1.0.9)
         required: false
-        default: deb
-        type: choice
-        options:
-          - deb
-          - rpm
-          - AppImage
+        default: "1.0.9"
 
 permissions:
   contents: read
 
 env:
   CARGO_INCREMENTAL: "0"
-  OPENCODE_RUNE_VERSION: 0.0.0-dev-${{ github.run_number }}
+  OPENCODE_RUNE_VERSION: ${{ inputs.version || '1.0.9' }}
   OPENCODE_RUNE_BUILD_CHANNEL: ${{ inputs.channel == 'stable' && 'stable' || 'dev' }}
   OPENCODE_RUNE_BUNDLE_CLI: "0"
 
@@ -133,24 +128,55 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/out" | Out-Null
           apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/out" -Arch $env:ARCH -Profile release-thin
 
-      - name: Select installer
+      - name: Select installers
         shell: bash
         env:
           OS: ${{ matrix.os }}
-          LINUX_FORMAT: ${{ inputs.linux_format }}
         run: |
-          mkdir -p "$RUNNER_TEMP/installer"
+          mkdir -p "$RUNNER_TEMP/installer" "$RUNNER_TEMP/linux-deb" "$RUNNER_TEMP/linux-rpm" "$RUNNER_TEMP/linux-appimage"
           case "$OS" in
-            linux) cp "$RUNNER_TEMP"/out/*."$LINUX_FORMAT" "$RUNNER_TEMP/installer/" ;;
+            linux)
+              cp "$RUNNER_TEMP"/out/*.deb "$RUNNER_TEMP/linux-deb/"
+              cp "$RUNNER_TEMP"/out/*.rpm "$RUNNER_TEMP/linux-rpm/"
+              cp "$RUNNER_TEMP"/out/*.AppImage "$RUNNER_TEMP/linux-appimage/"
+              ;;
             macos) cp "$RUNNER_TEMP"/out/*.dmg "$RUNNER_TEMP/installer/" ;;
             windows) cp "$RUNNER_TEMP"/out/*-setup.exe "$RUNNER_TEMP/installer/" ;;
           esac
-          ls -lh "$RUNNER_TEMP/installer"
+          ls -lh "$RUNNER_TEMP"/installer/* "$RUNNER_TEMP"/linux-*/* 2>/dev/null || true
 
-      - name: Upload artifact
+      - name: Upload installer
+        if: matrix.os != 'linux'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-${{ matrix.os }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/installer/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Linux .deb
+        if: matrix.os == 'linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-linux-${{ matrix.arch }}-deb
+          path: ${{ runner.temp }}/linux-deb/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Linux .rpm
+        if: matrix.os == 'linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-linux-${{ matrix.arch }}-rpm
+          path: ${{ runner.temp }}/linux-rpm/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Linux AppImage
+        if: matrix.os == 'linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-linux-${{ matrix.arch }}-appimage
+          path: ${{ runner.temp }}/linux-appimage/*
           if-no-files-found: error
           retention-days: 7
