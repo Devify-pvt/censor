@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API калид",
   "provider.connect.apiKey.placeholder": "API калид",
   "provider.connect.apiKey.required": "API калид лозим аст",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Қадамҳои пайвастшавӣ",
   "provider.connect.breadcrumb.root": "Пайвастшавӣ",
   "provider.connect.chatgptUsageLimit.close": "Пӯшидан",

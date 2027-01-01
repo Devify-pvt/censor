@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}}-API-avain",
   "provider.connect.apiKey.placeholder": "API-avain",
   "provider.connect.apiKey.required": "API-avain vaaditaan",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Yhdistämisen vaiheet",
   "provider.connect.breadcrumb.root": "Yhdistä",
   "provider.connect.chatgptUsageLimit.close": "Sulje",

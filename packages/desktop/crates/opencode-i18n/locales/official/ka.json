@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API გასაღები",
   "provider.connect.apiKey.placeholder": "API გასაღები",
   "provider.connect.apiKey.required": "API გასაღები საჭიროა",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "დაკავშირების ნაბიჯები",
   "provider.connect.breadcrumb.root": "დაკავშირება",
   "provider.connect.chatgptUsageLimit.close": "დახურვა",

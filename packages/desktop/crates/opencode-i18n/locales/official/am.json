@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API ቁልፍ",
   "provider.connect.apiKey.placeholder": "API ቁልፍ",
   "provider.connect.apiKey.required": "API ቁልፍ ያስፈልጋል",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "የግንኙነት ደረጃዎች",
   "provider.connect.breadcrumb.root": "አገናኝ",
   "provider.connect.chatgptUsageLimit.close": "ዝጋ",

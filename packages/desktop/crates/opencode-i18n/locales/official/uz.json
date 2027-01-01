@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API kaliti",
   "provider.connect.apiKey.placeholder": "API kaliti",
   "provider.connect.apiKey.required": "API kaliti talab qilinadi",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Ulanish bosqichlari",
   "provider.connect.breadcrumb.root": "Ulanish",
   "provider.connect.chatgptUsageLimit.close": "Yopish",

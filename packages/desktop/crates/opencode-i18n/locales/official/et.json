@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API klahv",
   "provider.connect.apiKey.placeholder": "API klahv",
   "provider.connect.apiKey.required": "Klahv API on nõutav",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Ühendamise sammud",
   "provider.connect.breadcrumb.root": "Ühenda",
   "provider.connect.chatgptUsageLimit.close": "Sule",

@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} APIキー",
   "provider.connect.apiKey.placeholder": "APIキー",
   "provider.connect.apiKey.required": "APIキーが必要です",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "接続手順",
   "provider.connect.breadcrumb.root": "接続",
   "provider.connect.chatgptUsageLimit.close": "閉じる",

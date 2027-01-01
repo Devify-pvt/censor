@@ -784,6 +784,8 @@
   "provider.connect.apiKey.label": "Ключ API {{provider}}",
   "provider.connect.apiKey.placeholder": "Ключ API",
   "provider.connect.apiKey.required": "Ключ API обов'язковий",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Кроки підключення",
   "provider.connect.breadcrumb.root": "Підключення",
   "provider.connect.chatgptUsageLimit.close": "Закрити",

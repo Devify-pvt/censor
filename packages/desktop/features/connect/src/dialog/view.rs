@@ -2,7 +2,7 @@
 
 use opencode_kit::integration::MethodKind;
 
-use super::{AccountAction, CONSOLE, ClaudePhase, Dialog, Step, claude_checking};
+use super::{AccountAction, CENSOR, CONSOLE, ClaudePhase, Dialog, Step, claude_checking};
 use crate::machine::{self as conn, Screen, State as Conn};
 
 /// Which frame the step uses: the searchable list, the models, the accounts, or a provider step.
@@ -36,6 +36,10 @@ pub enum Body {
     ConsoleStart { sign_in: usize, api_key: Option<usize> },
     /// OpenCode's API key screen, with a link back to account sign-in (`dialog-machine.ts`, `opencode#66850`).
     ConsoleKey { sign_in: Option<usize> },
+    /// Censor's first screen: get an API key from the console, or enter one.
+    CensorStart { api_key: usize },
+    /// Censor's API key screen, with a link back to the console.
+    CensorKey,
     Screen(Screen),
 }
 
@@ -69,6 +73,14 @@ pub fn body(d: &Dialog) -> Body {
                 if let Some(sign_in) = sign_in {
                     return Body::ConsoleStart { sign_in, api_key };
                 }
+            }
+            if p.id == CENSOR && matches!(screen, Screen::Methods | Screen::Key) {
+                let methods = conn::catalog(connect).map(|c| c.methods.as_slice()).unwrap_or_default();
+                let api_key = methods.iter().position(|m| m.kind == MethodKind::Key).unwrap_or(0);
+                if screen == Screen::Key {
+                    return Body::CensorKey;
+                }
+                return Body::CensorStart { api_key };
             }
             if p.id == CONSOLE && screen == Screen::Browser {
                 let copied = copied

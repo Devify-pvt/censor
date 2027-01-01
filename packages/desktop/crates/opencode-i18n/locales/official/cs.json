@@ -784,6 +784,8 @@
   "provider.connect.apiKey.label": "{{provider}} API klíč",
   "provider.connect.apiKey.placeholder": "API klíč",
   "provider.connect.apiKey.required": "Je vyžadováno tlačítko API",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Kroky připojení",
   "provider.connect.breadcrumb.root": "Připojit",
   "provider.connect.chatgptUsageLimit.close": "Zavřít",

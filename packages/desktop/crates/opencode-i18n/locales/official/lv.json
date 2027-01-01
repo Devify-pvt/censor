@@ -776,6 +776,8 @@
   "provider.connect.apiKey.label": "{{provider}} API atslēga",
   "provider.connect.apiKey.placeholder": "API atslēga",
   "provider.connect.apiKey.required": "Nepieciešama API atslēga",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Savienošanas soļi",
   "provider.connect.breadcrumb.root": "Savienot",
   "provider.connect.chatgptUsageLimit.close": "Aizvērt",

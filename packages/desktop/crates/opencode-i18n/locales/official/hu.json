@@ -769,6 +769,8 @@
   "provider.connect.apiKey.label": "{{provider}} API kulcs",
   "provider.connect.apiKey.placeholder": "API kulcs",
   "provider.connect.apiKey.required": "API kulcs szükséges",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Csatlakozás lépései",
   "provider.connect.breadcrumb.root": "Csatlakozás",
   "provider.connect.chatgptUsageLimit.close": "Bezárás",

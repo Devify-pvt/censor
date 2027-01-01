@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API कुंजी",
   "provider.connect.apiKey.placeholder": "API कुंजी",
   "provider.connect.apiKey.required": "API कुंजी आवश्यक है",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "कनेक्ट करने के चरण",
   "provider.connect.breadcrumb.root": "कनेक्ट करें",
   "provider.connect.chatgptUsageLimit.close": "बंद करें",

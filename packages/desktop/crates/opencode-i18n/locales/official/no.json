@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}}-API-nøkkel",
   "provider.connect.apiKey.placeholder": "API-nøkkel",
   "provider.connect.apiKey.required": "API-nøkkel er påkrevd",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Tilkoblingstrinn",
   "provider.connect.breadcrumb.root": "Koble til",
   "provider.connect.chatgptUsageLimit.close": "Lukk",

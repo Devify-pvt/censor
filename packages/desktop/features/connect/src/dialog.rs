@@ -19,6 +19,8 @@ pub use self::view::{Body, Frame, body, frame};
 
 /// The OpenCode Console account is the `opencode` integration.
 pub const CONSOLE: &str = "opencode";
+pub const CENSOR: &str = "censor";
+pub const CENSOR_CONSOLE_URL: &str = "https://censor-ai.web.app/console/";
 pub const CLAUDE: &str = "claude-agent";
 /// `claude` gets 30 s to start and 30 more to read each model's context size.
 pub const CLAUDE_CHECK_TIMEOUT_S: f64 = 65.0;
@@ -322,7 +324,7 @@ pub fn back_target(d: &Dialog) -> Option<BackTarget> {
             if *back == ReturnTo::Accounts && p.accounts.count > 0 && (methods == 1 || matches!(connect, Conn::Choosing { .. })) {
                 return Some(BackTarget::Accounts);
             }
-            if (p.id == CONSOLE || methods > 1) && conn::sel(connect).is_some() {
+            if (p.id == CONSOLE || p.id == CENSOR || methods > 1) && conn::sel(connect).is_some() {
                 return Some(BackTarget::Methods);
             }
             picker

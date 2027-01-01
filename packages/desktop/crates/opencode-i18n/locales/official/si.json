@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API යතුර",
   "provider.connect.apiKey.placeholder": "API යතුර",
   "provider.connect.apiKey.required": "API යතුර අවශ්‍යයි",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "සම්බන්ධ කිරීමේ පියවර",
   "provider.connect.breadcrumb.root": "සම්බන්ධ කරන්න",
   "provider.connect.chatgptUsageLimit.close": "වසන්න",

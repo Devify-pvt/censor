@@ -800,6 +800,8 @@
   "provider.connect.apiKey.label": "مفتاح API لـ {{provider}}",
   "provider.connect.apiKey.placeholder": "مفتاح API",
   "provider.connect.apiKey.required": "مفتاح API مطلوب",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "خطوات الاتصال",
   "provider.connect.breadcrumb.root": "اتصال",
   "provider.connect.chatgptUsageLimit.close": "إغلاق",

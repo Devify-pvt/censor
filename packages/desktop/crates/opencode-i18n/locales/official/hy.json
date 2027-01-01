@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API բանալի",
   "provider.connect.apiKey.placeholder": "API բանալի",
   "provider.connect.apiKey.required": "API բանալի է պահանջվում",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Միացման քայլեր",
   "provider.connect.breadcrumb.root": "Միացում",
   "provider.connect.chatgptUsageLimit.close": "Փակել",

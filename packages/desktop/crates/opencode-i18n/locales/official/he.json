@@ -776,6 +776,8 @@
   "provider.connect.apiKey.label": "מפתח API של {{provider}}",
   "provider.connect.apiKey.placeholder": "מפתח API",
   "provider.connect.apiKey.required": "יש צורך במפתח API",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "שלבי התחברות",
   "provider.connect.breadcrumb.root": "התחברות",
   "provider.connect.chatgptUsageLimit.close": "סגור",

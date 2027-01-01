@@ -776,6 +776,8 @@
   "provider.connect.apiKey.label": "Chiave API di {{provider}}",
   "provider.connect.apiKey.placeholder": "Chiave API",
   "provider.connect.apiKey.required": "È richiesta la chiave API",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Passaggi di connessione",
   "provider.connect.breadcrumb.root": "Connetti",
   "provider.connect.chatgptUsageLimit.close": "Chiudi",

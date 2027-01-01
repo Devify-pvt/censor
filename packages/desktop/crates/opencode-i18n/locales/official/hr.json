@@ -777,6 +777,8 @@
   "provider.connect.apiKey.label": "{{provider}} API ključ",
   "provider.connect.apiKey.placeholder": "Ključ API",
   "provider.connect.apiKey.required": "Potreban je ključ API",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Koraci povezivanja",
   "provider.connect.breadcrumb.root": "Poveži",
   "provider.connect.chatgptUsageLimit.close": "Zatvori",

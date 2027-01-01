@@ -20,7 +20,7 @@ use opencode_kit::model::Model;
 use opencode_ui::palette::{Pal, kit};
 
 use crate::catalog::{self, ProviderInfo};
-use crate::dialog::{self, Body, CONSOLE, Dialog, Event, Frame, Step};
+use crate::dialog::{self, Body, CENSOR_CONSOLE_URL, CONSOLE, Dialog, Event, Frame, Step};
 use crate::form::{Choice, Kind as FormKind};
 use crate::machine::{self as conn, Event as Input, Screen, State as Conn};
 use crate::ui::{self, BODY, BODY_MED};
@@ -29,7 +29,7 @@ use crate::ConnectHost;
 /// Console device code digit (`console.tsx:34`, `#63829`): `font-mono text-[28px] font-[530]`.
 const CODE_DIGIT: TextStyle = TextStyle::new(28.0, 530.0).mono().lh(32.0);
 /// `ConsoleStart` heading (`providers/connect/dialog.tsx:1000`, `opencode#66850`): `text-[15px] font-[530] leading-5 tracking-[-0.13px]`.
-const START_TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13);
+pub(super) const START_TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13);
 pub(super) const CONSOLE_URL: &str = "https://opencode.ai/console";
 
 /// Which step the inputs belong to: a new one starts them empty.
@@ -138,6 +138,8 @@ pub fn body<H: ConnectHost + 'static>(s: &H, p: &Pal, frame: Frame) -> El {
         Body::ConsoleSignIn { copied } => col().px(8.0).child(console_sign_in(s, p, copied)),
         Body::ConsoleStart { sign_in, api_key } => console_start::<H>(p, sign_in, api_key),
         Body::ConsoleKey { sign_in } => auth::console_key(s, p, sign_in),
+        Body::CensorStart { api_key } => censor_start::<H>(p, api_key),
+        Body::CensorKey => auth::censor_key(s, p),
         Body::Screen(Screen::Busy) => col().px(8.0).child(ui::status_row(p, "connect-busy", opencode_i18n::t!("provider.connect.status.inProgress"))),
         Body::Screen(Screen::EnvironmentOnly) => col().px(8.0).child(text(opencode_i18n::t!("dialog.provider.environmentOnly")).font(BODY).color(p.muted)),
         Body::Screen(Screen::Methods) => methods(s, p),
@@ -253,6 +255,39 @@ fn build_console_start_layout(p: &Pal, sign_in_btn: El, api_key_btn: Option<El>)
                 .child(step_text(p, opencode_i18n::t!("provider.connect.console.start.description").into())),
         )
         .child(col().w_full().items_center().gap(8.0).child(sign_in_btn).children(api_key_btn))
+}
+
+/// Censor's first screen: get an API key from the deployed Censor console, or enter one.
+#[allow(deprecated)]
+fn censor_start<H: ConnectHost + 'static>(p: &Pal, api_key: usize) -> El {
+    let get_key = ui::button(opencode_i18n::t!("provider.connect.censor.getApiKey"), ButtonVariant::Contrast)
+        .size(ButtonSize::Large)
+        .on_press(|s: &mut H, tx: &mut Tx| open_url(s, CENSOR_CONSOLE_URL, tx))
+        .build(&kit(p))
+        .key("censor-get-api-key")
+        .w_full();
+    let api_key_btn = ui::button(opencode_i18n::t!("provider.connect.apiKey.placeholder"), ButtonVariant::GhostMuted)
+        .size(ButtonSize::Large)
+        .on_press(move |s: &mut H, tx: &mut Tx| input(s, Input::MethodSelected(api_key), tx))
+        .build(&kit(p))
+        .key("censor-use-api-key")
+        .w_full();
+    build_censor_start_layout(p, get_key, api_key_btn)
+}
+
+#[inline(never)]
+fn build_censor_start_layout(p: &Pal, get_key: El, api_key_btn: El) -> El {
+    col()
+        .key("censor-start")
+        .px(8.0)
+        .pt(8.0)
+        .gap(20.0)
+        .child(
+            col().w_full().gap(4.0)
+                .child(text(opencode_i18n::t!("provider.connect.title", provider = "Censor".to_owned())).font(START_TITLE).color(p.text))
+                .child(step_text(p, opencode_i18n::t!("provider.connect.censor.description").into())),
+        )
+        .child(col().w_full().items_center().gap(8.0).child(get_key).child(api_key_btn))
 }
 
 /// OpenCode's first screen (`ConsoleStart` in `packages/app/src/providers/connect/dialog.tsx:996-1022`,

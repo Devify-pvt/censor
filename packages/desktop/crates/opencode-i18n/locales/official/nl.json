@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}}-API-sleutel",
   "provider.connect.apiKey.placeholder": "API-sleutel",
   "provider.connect.apiKey.required": "API-sleutel is vereist",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Verbindingsstappen",
   "provider.connect.breadcrumb.root": "Verbinden",
   "provider.connect.chatgptUsageLimit.close": "Sluiten",

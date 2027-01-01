@@ -785,6 +785,8 @@
   "provider.connect.apiKey.label": "{{provider}} API raktas",
   "provider.connect.apiKey.placeholder": "API raktas",
   "provider.connect.apiKey.required": "Reikalingas API raktas",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Prijungimo žingsniai",
   "provider.connect.breadcrumb.root": "Prijungti",
   "provider.connect.chatgptUsageLimit.close": "Uždaryti",

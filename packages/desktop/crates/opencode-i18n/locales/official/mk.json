@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API клуч",
   "provider.connect.apiKey.placeholder": "клуч API",
   "provider.connect.apiKey.required": "Потребен е клуч API",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Чекори за поврзување",
   "provider.connect.breadcrumb.root": "Поврзи",
   "provider.connect.chatgptUsageLimit.close": "Затвори",

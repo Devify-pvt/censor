@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "Kunci API {{provider}}",
   "provider.connect.apiKey.placeholder": "Kunci API",
   "provider.connect.apiKey.required": "Kunci API diperlukan",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Langkah sambungan",
   "provider.connect.breadcrumb.root": "Sambung",
   "provider.connect.chatgptUsageLimit.close": "Tutup",

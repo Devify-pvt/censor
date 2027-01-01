@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "کلید {{provider}} API",
   "provider.connect.apiKey.placeholder": "کلید API",
   "provider.connect.apiKey.required": "کلید API مورد نیاز است",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "مراحل اتصال",
   "provider.connect.breadcrumb.root": "اتصال",
   "provider.connect.chatgptUsageLimit.close": "بستن",

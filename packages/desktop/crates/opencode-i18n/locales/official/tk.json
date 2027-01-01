@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API açary",
   "provider.connect.apiKey.placeholder": "API açary",
   "provider.connect.apiKey.required": "API açary talap edilýär",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Birikdirme ädimleri",
   "provider.connect.breadcrumb.root": "Birikdir",
   "provider.connect.chatgptUsageLimit.close": "Ýap",

@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "សោ API {{provider}}",
   "provider.connect.apiKey.placeholder": "សោ API",
   "provider.connect.apiKey.required": "ត្រូវការសោ API",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "ជំហានភ្ជាប់",
   "provider.connect.breadcrumb.root": "ភ្ជាប់",
   "provider.connect.chatgptUsageLimit.close": "បិទ",

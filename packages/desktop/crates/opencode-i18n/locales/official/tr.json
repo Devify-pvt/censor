@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "{{provider}} API anahtarı",
   "provider.connect.apiKey.placeholder": "API anahtarı",
   "provider.connect.apiKey.required": "API anahtarı gerekli",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "Bağlantı adımları",
   "provider.connect.breadcrumb.root": "Bağlan",
   "provider.connect.chatgptUsageLimit.close": "Kapat",

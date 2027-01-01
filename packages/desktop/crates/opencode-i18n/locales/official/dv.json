@@ -768,6 +768,8 @@
   "provider.connect.apiKey.label": "⁨{{provider}}⁩ API ކީ އެވެ",
   "provider.connect.apiKey.placeholder": "API ކީ އެވެ",
   "provider.connect.apiKey.required": "API ކީ ބޭނުންވެއެވެ",
+  "provider.connect.censor.getApiKey": "Get An API Key",
+  "provider.connect.censor.description": "Enter your Censor console API key to connect and use Censor models in Censor.",
   "provider.connect.breadcrumb.label": "ގުޅުވާ ފިޔަވަޅުތައް",
   "provider.connect.breadcrumb.root": "ގުޅުވާ",
   "provider.connect.chatgptUsageLimit.close": "ބަންދުކުރާ",

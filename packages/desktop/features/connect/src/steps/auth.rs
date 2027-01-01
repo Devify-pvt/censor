@@ -271,6 +271,45 @@ pub(super) fn console_key<H: ConnectHost + 'static>(s: &H, p: &Pal, sign_in: Opt
     console_key_frame(p, console_link, form)
 }
 
+#[inline(never)]
+fn censor_key_frame(p: &Pal, get_key: El, form: El) -> El {
+    col()
+        .key("connect-censor-key")
+        .px(8.0)
+        .gap(20.0)
+        .pb(4.0)
+        .child(
+            col().w_full().gap(4.0)
+                .child(text(opencode_i18n::t!("provider.connect.title", provider = "Censor".to_owned())).font(super::START_TITLE).color(p.text))
+                .child(super::step_text(p, opencode_i18n::t!("provider.connect.censor.description").into())),
+        )
+        .child(get_key)
+        .child(form)
+}
+
+/// Censor API key step: links to the Censor console for key creation, then accepts the key.
+pub(super) fn censor_key<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
+    let c = current(s);
+    let submitting = conn::submitting(c);
+    let get_key = ui::button(opencode_i18n::t!("provider.connect.censor.getApiKey"), ButtonVariant::Ghost)
+        .on_press(|s: &mut H, tx: &mut Tx| { let _ = s.open_external(crate::dialog::CENSOR_CONSOLE_URL, tx); })
+        .build(&kit(p))
+        .key("censor-get-api-key")
+        .w_full();
+    let form = entry_form(
+        s,
+        p,
+        opencode_i18n::t!("provider.connect.apiKey.label", provider = "Censor".to_owned()),
+        opencode_i18n::t!("provider.connect.apiKey.placeholder"),
+        entry_error(c, false),
+        submitting,
+        true,
+        false,
+        None,
+    );
+    censor_key_frame(p, get_key, form)
+}
+
 /// Replaces every `http(s)://...` URL in a provider sign-in notice with `more`, keeping all text
 /// before, between, and after links (`SignInNotice` in `packages/app/src/providers/connect/dialog.tsx`).
 fn format_notice<'a>(raw: &'a str, more: &str) -> (String, Vec<(std::ops::Range<usize>, &'a str)>) {
