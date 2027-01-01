@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds OpenCode.app / OpenCode Dev.app into OUT, ad-hoc signed, for the desktop release and PR
+# Builds Censor.app / Censor Dev.app into OUT, ad-hoc signed, for the desktop release and PR
 # workflows. opencode-rune-sign-macos.sh signs it with the Developer ID afterwards. Local dev
 # installs (ai.opencode.desktop.local) use apps/desktop/scripts/bundle.sh and are never touched here.
 #
@@ -8,8 +8,8 @@
 # Environment:
 #   OPENCODE_RUNE_VERSION        (stamped into apps/desktop/Cargo.toml first)
 #   OPENCODE_RUNE_BUILD_CHANNEL  (compiled in; `opencode-desktop --version` prints both)
-#   OPENCODE_RUNE_APP_NAME       (default: "OpenCode" on stable, "OpenCode Dev" on dev/other)
-#   OPENCODE_RUNE_EXECUTABLE     (default: "OpenCode" on stable, "OpenCode Dev" on dev, "opencode-desktop" on other)
+#   OPENCODE_RUNE_APP_NAME       (default: "Censor" on stable, "Censor Dev" on dev/other)
+#   OPENCODE_RUNE_EXECUTABLE     (default: "Censor" on stable, "Censor Dev" on dev, "opencode-desktop" on other)
 #   OPENCODE_RUNE_SQUIRREL_BRIDGE (1 bundles the minimal Squirrel.framework ShipIt relaunch shim for
 #                                 Electron -> Rune cutover; default: 1 on stable/dev, 0 on beta/other)
 #   OPENCODE_RUNE_LEGACY_MACOS_TRAMPOLINE (1 bundles a signed Mach-O exec trampoline at
@@ -63,8 +63,8 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 # Squirrel.framework ShipIt relaunch shim for the one-time Electron -> Rune cutover.
 case "$OPENCODE_RUNE_BUILD_CHANNEL" in
   stable)
-    PRODUCT_NAME=OpenCode
-    DEFAULT_EXE_NAME=OpenCode
+    PRODUCT_NAME=Censor
+    DEFAULT_EXE_NAME=Censor
     DEFAULT_BUNDLE_ID=ai.opencode.desktop
     DEFAULT_URL_SCHEME=opencode
     ICON_DIR=$ROOT/apps/desktop/assets/icon-prod
@@ -72,8 +72,8 @@ case "$OPENCODE_RUNE_BUILD_CHANNEL" in
     DEFAULT_LEGACY_MACOS_TRAMPOLINE=0
     ;;
   dev)
-    PRODUCT_NAME="OpenCode Dev"
-    DEFAULT_EXE_NAME="OpenCode Dev"
+    PRODUCT_NAME="Censor Dev"
+    DEFAULT_EXE_NAME="Censor Dev"
     DEFAULT_BUNDLE_ID=ai.opencode.desktop.dev
     DEFAULT_URL_SCHEME=opencode
     ICON_DIR=$ROOT/apps/desktop/assets/icon-dev
@@ -81,7 +81,7 @@ case "$OPENCODE_RUNE_BUILD_CHANNEL" in
     DEFAULT_LEGACY_MACOS_TRAMPOLINE=1
     ;;
   beta)
-    PRODUCT_NAME="OpenCode (Rune) Beta"
+    PRODUCT_NAME="Censor (Rune) Beta"
     DEFAULT_EXE_NAME=opencode-desktop
     DEFAULT_BUNDLE_ID=anomaly.opencode-rune.beta
     DEFAULT_URL_SCHEME=opencode-rune-beta
@@ -90,7 +90,7 @@ case "$OPENCODE_RUNE_BUILD_CHANNEL" in
     DEFAULT_LEGACY_MACOS_TRAMPOLINE=0
     ;;
   *)
-    PRODUCT_NAME="OpenCode Dev"
+    PRODUCT_NAME="Censor Dev"
     DEFAULT_EXE_NAME=opencode-desktop
     DEFAULT_BUNDLE_ID=ai.opencode.desktop.local
     DEFAULT_URL_SCHEME=opencode-local
@@ -729,7 +729,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSMicrophoneUsageDescription</key><string>$ESC_PRODUCT uses the microphone when you dictate prompts or join voice sessions.</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
-  <key>NSHumanReadableCopyright</key><string>Copyright © $(date +%Y) OpenCode</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright © $(date +%Y) Censor</string>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
   <key>NSDesktopFolderUsageDescription</key><string>$ESC_PRODUCT uses files on your Desktop for projects you open and commands you run there.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>$ESC_PRODUCT uses files in your Documents folder for projects you open and commands you run there.</string>

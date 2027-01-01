@@ -348,7 +348,7 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
     cfg
 }
 
-/// Public GitHub repo holding Censor desktop installers (`Censor.1.0.4.Setup.exe`, …).
+/// Public GitHub repo holding Censor desktop installers (`Censor.1.0.8.Setup.exe`, …).
 const CENSOR_RELEASE_OWNER: &str = "Devify-pvt";
 const CENSOR_RELEASE_REPO: &str = "Censor-Desktop-Releases";
 

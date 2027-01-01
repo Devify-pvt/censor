@@ -108,7 +108,7 @@ jobs:
           bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out" "$RUNNER_TEMP/dmg-stage"
           bash apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
-          app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "OpenCode" || echo "OpenCode Dev")
+          app_name=$([ "$OPENCODE_RUNE_BUILD_CHANNEL" = stable ] && echo "Censor" || echo "Censor Dev")
           cp -R "$RUNNER_TEMP/app/$app_name.app" "$RUNNER_TEMP/dmg-stage/"
           ln -s /Applications "$RUNNER_TEMP/dmg-stage/Applications"
           hdi_lock="${RUNNER_TEMP}/hdiutil-create.lock"

@@ -12,7 +12,7 @@ expected="opencode-rune $version (${OPENCODE_RUNE_BUILD_CHANNEL:?})"
 # (packages/desktop/src/main/identity.ts; apps/desktop/src/workspace/lifecycle/launch/boot.rs).
 case $OPENCODE_RUNE_BUILD_CHANNEL in
   stable)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode}
+    app_name=${OPENCODE_RUNE_APP_NAME:-Censor}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-ai.opencode.desktop}
     icon_assets=$(dirname "$0")/../assets/icon-prod
     slug=opencode
@@ -21,7 +21,7 @@ case $OPENCODE_RUNE_BUILD_CHANNEL in
     compat_relaunch_link=opt/OpenCode/ai.opencode
     ;;
   dev)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode Dev}
+    app_name=${OPENCODE_RUNE_APP_NAME:-Censor Dev}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-ai.opencode.desktop.dev}
     icon_assets=$(dirname "$0")/../assets/icon-dev
     slug=opencode-dev
@@ -30,7 +30,7 @@ case $OPENCODE_RUNE_BUILD_CHANNEL in
     compat_relaunch_link="opt/OpenCode Dev/ai.opencode.desktop.dev"
     ;;
   beta)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode (Rune) Beta}
+    app_name=${OPENCODE_RUNE_APP_NAME:-Censor (Rune) Beta}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-opencode-rune}
     icon_assets=$(dirname "$0")/../assets/icon
     slug=opencode-rune
@@ -39,7 +39,7 @@ case $OPENCODE_RUNE_BUILD_CHANNEL in
     compat_relaunch_link=
     ;;
   *)
-    app_name=${OPENCODE_RUNE_APP_NAME:-OpenCode Dev}
+    app_name=${OPENCODE_RUNE_APP_NAME:-Censor Dev}
     wm_class=${OPENCODE_RUNE_BUNDLE_ID:-ai.opencode.desktop.local}
     icon_assets=$(dirname "$0")/../assets/icon-dev
     slug=opencode-dev-local
@@ -55,7 +55,7 @@ case $machine in
   aarch64) arch=arm64 deb_arch=arm64 runtime_asset_id=326011362 runtime_sha=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
   *) echo "Unsupported machine: $machine" >&2; exit 1 ;;
 esac
-stem="$out/OpenCode-Rune-$version-linux-$arch"
+stem="$out/Censor-Rune-$version-linux-$arch"
 work=$(mktemp -d "$out/.package.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 script_dir=$(cd "$(dirname "$0")" && pwd)
@@ -303,7 +303,7 @@ echo "$runtime_sha  $work/runtime" | sha256sum --check --status
 appimage_update_info=""
 if [[ $OPENCODE_RUNE_BUILD_CHANNEL == dev && ${OPENCODE_RUNE_APPIMAGE_ZSYNC:-0} == 1 ]]; then
   command -v python3 >/dev/null 2>&1 || { echo "package-linux: python3 not found" >&2; exit 1; }
-  appimage_update_info="gh-releases-zsync|anomalyco|opencode-rune|latest|OpenCode-Rune-*-linux-$arch.AppImage.zsync"
+  appimage_update_info="gh-releases-zsync|anomalyco|opencode-rune|latest|Censor-Rune-*-linux-$arch.AppImage.zsync"
   python3 "$script_dir/make-zsync.py" embed-update-info "$work/runtime" "$appimage_update_info"
 fi
 mkdir "$work/AppDir"
