@@ -12,16 +12,16 @@ on:
           - stable
           - dev
       version:
-        description: Desktop version shown by the app (e.g. 1.0.9)
+        description: Desktop version shown by the app (e.g. 1.0.10)
         required: false
-        default: "1.0.9"
+        default: "1.0.10"
 
 permissions:
   contents: read
 
 env:
   CARGO_INCREMENTAL: "0"
-  OPENCODE_RUNE_VERSION: ${{ inputs.version || '1.0.9' }}
+  OPENCODE_RUNE_VERSION: ${{ inputs.version || '1.0.10' }}
   OPENCODE_RUNE_BUILD_CHANNEL: ${{ inputs.channel == 'stable' && 'stable' || 'dev' }}
   OPENCODE_RUNE_BUNDLE_CLI: "0"
 
