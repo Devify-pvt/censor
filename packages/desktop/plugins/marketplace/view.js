@@ -54,7 +54,7 @@ view.render = (env) => {
         ui.button({ key: "tab-installed", text: env.I18n.T("tab.installed"), variant: s.tab === "installed" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("installed") }),
         ui.button({ key: "tab-publishers", text: env.I18n.T("tab.publishers"), variant: s.tab === "publishers" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("publishers") }),
     ]);
-    const search = ui.box({ grow: 1, shrink: true, minW: 0, radius: 12, clip: true }, [
+    const search = ui.box({ grow: 1, shrink: true, minW: 0, radius: 12 }, [
         ui.field({
             key: "marketplace-search",
             editor: env.search,
@@ -312,6 +312,27 @@ function logo(item) {
     ]);
 }
 
+function moreButton(env, item, i) {
+    const dot = ui.box({ w: 2, h: 2, radius: 1, fill: "icon-weak" });
+    return ui.row(
+        {
+            key: `catalog-action-${i}`,
+            role: "button",
+            label: env.I18n.T("action.manage", { provider: String(item.name) }),
+            w: 24,
+            h: 28,
+            radius: 6,
+            center: true,
+            hover: "surface-hover",
+            press: "surface-press",
+            hoverTransition: "instant",
+            menuTrigger: true,
+            onPress: () => env.cardMenu(item, i),
+        },
+        [ui.col({ gap: 2, center: true }, [dot, dot, dot])],
+    );
+}
+
 function catalogRow(env, item, i) {
     const isInstalled = Boolean(env.installedOf && env.installedOf(item.id));
     const linked =
@@ -323,7 +344,16 @@ function catalogRow(env, item, i) {
         : item.linkable
           ? ui.row({ gap: 8, align: "center", shrink: true }, [
                 linked ? ui.badge({ text: env.I18n.T("marketplace.linked"), variant: "success" }) : null,
-                ui.icon("open", { size: 14, color: "icon-weak" }),
+                linked
+                    ? moreButton(env, item, i)
+                    : ui.iconButton({
+                          key: `catalog-action-${i}`,
+                          icon: "plus",
+                          label: env.I18n.T("action.link", { provider: String(item.name) }),
+                          variant: "ghost-muted",
+                          size: "small",
+                          onPress: () => env.cardMenu(item, i),
+                      }),
             ])
           : ui.icon(isInstalled ? "more-vertical" : "plus", { size: 16, color: "icon-weak" });
     return ui.row(
@@ -339,6 +369,9 @@ function catalogRow(env, item, i) {
             align: "center",
             role: "button",
             label: String(item.name),
+            hover: "surface-hover",
+            press: "surface-press",
+            hoverTransition: "instant",
             onPress: () => env.loadDetails(item.id),
         },
         [

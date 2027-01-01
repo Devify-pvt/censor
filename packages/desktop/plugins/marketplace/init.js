@@ -33,6 +33,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const System = ctx.GetService("System");
     const Store = ctx.GetService("Store");
     const Secrets = ctx.GetService("Secrets");
+    const Menu = ctx.GetService("Menu");
 
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor("");
@@ -1073,6 +1074,41 @@ module.exports = plugin.defineWindow((ctx) => {
         openUrl(`${LINK_URL}?pluginId=${encodeURIComponent(item.id)}`);
     }
 
+    // The '+' on an unconnected card opens the Censor marketplace link page directly;
+    // once linked, the three-dot menu offers Disable/Enable and Remove (disconnect).
+    async function cardMenu(item, index) {
+        const github = item && item.id === "github";
+        const linked = github
+            ? state.github.status === "connected"
+            : Boolean(state.account && state.account.linkedPlugin === (item && item.name));
+        if (!linked) {
+            openLink(item);
+            return;
+        }
+        const installed = installedOf(item.id);
+        const lifecycle = installed && installed.lifecycle;
+        const disabled = lifecycle === "Disabled" || lifecycle === "Installed" || lifecycle === "Failed";
+        const items = [
+            {
+                id: disabled ? "enable" : "disable",
+                title: I18n.T(disabled ? "action.enable" : "action.disable"),
+                icon: "outline-sliders",
+            },
+            { id: "remove", title: I18n.T("action.remove"), icon: "trash", danger: true },
+        ];
+        const choice = await Menu.OpenAsync({
+            anchorKey: `catalog-action-${index}`,
+            items,
+            label: String(item.name),
+        });
+        if (choice === "remove") {
+            if (github) disconnectGithub();
+            else unlinkAccount();
+        } else if (choice === "enable" || choice === "disable") {
+            act(item.id, choice);
+        }
+    }
+
     function open() {
         // The Plugins entry toggles: clicking it while the dialog is open closes it.
         if (Dialog.IsOpen("plugins")) {
@@ -1479,6 +1515,7 @@ module.exports = plugin.defineWindow((ctx) => {
         setCategory,
         clearSearch,
         openLink,
+        cardMenu,
         exchangeLinkCode,
         unlinkAccount,
         installedOf,
