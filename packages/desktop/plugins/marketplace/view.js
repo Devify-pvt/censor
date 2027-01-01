@@ -7,8 +7,9 @@ const ui = require("@opencode/ui");
 const DEVIFY_LOGO = require("./devify_logo");
 
 const publisherLabel = (name) => {
-    const text = String(name || "Devify");
-    return text.toLowerCase() === "censor" ? "Devify" : text;
+    const text = String(name || "Censor");
+    const lower = text.toLowerCase();
+    return lower === "censor" || lower === "devify" ? "Censor" : text;
 };
 
 const view = {};
@@ -443,7 +444,7 @@ function details(env, entry) {
 function catalogDetails(env, item) {
     if (String(item.id) === "github") return githubDetails(env, item);
     const publisher = item.publisher || {};
-    const publisherName = publisherLabel(publisher.name || item.publisherName || publisher.id || item.publisher || "Devify");
+    const publisherName = publisherLabel(publisher.name || item.publisherName || publisher.id || item.publisher || "Censor");
     const scopes = Array.isArray(item.linkScopes) ? item.linkScopes : [];
     const linked = env.state && env.state.account && env.state.account.linkedPlugin === item.name;
     const linkErr = env.state && env.state.action && env.state.action.id === "link" && env.state.action.status === "failed"
@@ -1044,7 +1045,7 @@ function bundledDetails(env, item) {
             ui.badge({ text: env.I18n.T("marketplace.bundled"), variant: "accent" }),
         ]),
         ui.text(String(item.description || ""), BODY),
-        ui.text(`${env.I18n.T("marketplace.publisher")}: ${publisherLabel(publisher.name || publisher.id || "Devify")}`, MUTED),
+        ui.text(`${env.I18n.T("marketplace.publisher")}: ${publisherLabel(publisher.name || publisher.id || "Censor")}`, MUTED),
         ui.text(
             [
                 `${env.I18n.T("marketplace.requires")}: Censor ${String(item.contract || "")}`,
@@ -1128,7 +1129,7 @@ function publishers(env) {
     return ui.col({ w: "full" }, items.map((key, i) => publisherRow(env, key, i)));
 }
 
-// Devify's publisher card: emblem, name and all publisher data in one horizontal row,
+// Censor's publisher card: emblem, name and all publisher data in one horizontal row,
 // with no revoke control on desktop.
 function publisherRow(env, key, i) {
     const revoked = key.status === "revoked";
@@ -1153,7 +1154,7 @@ function publisherRow(env, key, i) {
         },
         [
             ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "bg-base", shrink: false }, [
-                ui.image({ src: DEVIFY_LOGO, w: 32, h: 32, fit: "contain", label: "Devify" }),
+                ui.image({ src: DEVIFY_LOGO, w: 32, h: 32, fit: "contain", label: "Censor" }),
             ]),
             ui.text(publisherLabel(key.publisherName), TITLE),
             ui.badge({ text: revoked ? env.I18n.T("publisher.revoked") : env.I18n.T("publisher.trusted"), variant: revoked ? "danger" : "success" }),

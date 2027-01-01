@@ -166,7 +166,7 @@ module.exports = plugin.defineWindow((ctx) => {
                                 name: p.label || p.id,
                                 version: p.version || "",
                                 description: p.source ? `Origin: ${p.source}` : "",
-                                publisher: { id: "devify", name: "Devify" },
+                                publisher: { id: "devify", name: "Censor" },
                                 permissions: [],
                             },
                             lifecycle: p.state === "active" ? "Active" : p.state === "failed" ? "Failed" : "Enabled",
@@ -795,7 +795,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const rawId = String(pub.id || (typeof entry.publisher === "string" ? entry.publisher : "devify"));
             const id = rawId.toLowerCase() === "censor" ? "devify" : rawId;
             const rawName = String(pub.name || entry.publisherName || id);
-            const name = rawName.toLowerCase() === "censor" ? "Devify" : rawName;
+            const name = rawName.toLowerCase() === "devify" || rawName.toLowerCase() === "censor" ? "Censor" : rawName;
             if (!byId.has(id)) {
                 byId.set(id, {
                     keyID: id,
