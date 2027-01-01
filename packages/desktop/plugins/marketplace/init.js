@@ -250,13 +250,10 @@ module.exports = plugin.defineWindow((ctx) => {
                 res.error ||
                 `GitHub request failed (${res.status})`;
             if (res.status === 401 && token && token === githubTokenValue) {
-                // GitHub App user tokens expire after 8 hours; once one starts
-                // returning 401 it cannot be refreshed silently by the website.
-                githubTokenValue = null;
-                state.github.status = "disconnected";
-                state.github.error = "Your GitHub token expired or was revoked. Reconnect GitHub or paste a new GitHub personal access token in the Plugins page.";
-                await secretDelete(GITHUB_SECRET_KEYS.token);
-                await secretDelete(GITHUB_SECRET_KEYS.login);
+                // Never auto-disconnect on token expiry/revocation: the card stays Linked
+                // and the stored credential is kept until the user chooses Remove/Disconnect.
+                // The requesting view still receives the 401 error and can offer Reconnect.
+                state.github.error = "GitHub rejected the saved token. The connection stays linked until you remove it; reconnect with a new token if requests fail.";
                 fire();
             }
             throw Object.assign(new Error(String(detail)), { status: res.status, body: res.json });
