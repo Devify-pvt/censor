@@ -1,13 +1,17 @@
 //! Censor desktop self-update from GitHub Releases (`Devify-pvt/Censor-Desktop-Releases`).
 //!
-//! The existing **Check for updates** controls (Settings › Updates, the app menu, the palette)
-//! ask GitHub for the newest published release, compare its tag with the running build, and on
-//! Windows download that release's `.Setup.exe` asset and launch it with `--silent`. The setup
-//! closes running copies, swaps the install atomically, and registers the shortcut/URL scheme.
+//! Every update control (Settings › Updates, the app menu, the palette, auto-check on start and
+//! every 10 minutes, and install-on-quit) asks GitHub for the newest published release, compares
+//! its tag with the running build, and on Windows downloads that release's `.Setup.exe` asset and
+//! launches it with `--silent`. The setup closes running copies, swaps the install atomically,
+//! and registers the shortcut/URL scheme.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use opencode_plugin_runtime::bindings::TypedCompleter;
+use opencode_plugin_spec::{UpdaterPhase, UpdaterState};
 use rune::Tx;
 
 use super::updater::{UpdateButton, msg};
@@ -16,10 +20,14 @@ use crate::status_toast::{self, DesktopToastAction, Entry, ToastButton};
 
 const RELEASES_API: &str =
     "https://api.github.com/repos/Devify-pvt/Censor-Desktop-Releases/releases/latest";
+const AUTO_CHECK_INTERVAL_MS: u64 = 10 * 60 * 1000;
 static BUSY: AtomicBool = AtomicBool::new(false);
-static CHECK_REQUESTED: AtomicBool = AtomicBool::new(false);
-static INSTALL_REQUESTED: AtomicBool = AtomicBool::new(false);
+static AUTO_ENABLED: AtomicBool = AtomicBool::new(true);
+static INSTALL_ON_QUIT: AtomicBool = AtomicBool::new(false);
+static AUTO_BUSY: AtomicBool = AtomicBool::new(false);
+static LAST_AUTO_CHECK_MS: AtomicU64 = AtomicU64::new(0);
 static PENDING: std::sync::Mutex<Option<Release>> = std::sync::Mutex::new(None);
+static PREPARED: std::sync::Mutex<Option<(String, PathBuf)>> = std::sync::Mutex::new(None);
 
 #[derive(Clone, Debug)]
 struct Release {
@@ -36,6 +44,13 @@ fn agent(timeout: Duration) -> ureq::Agent {
             .http_status_as_error(false)
             .build(),
     )
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn parse_version(raw: &str) -> Option<String> {
@@ -110,7 +125,7 @@ fn fetch_latest() -> Result<Release, String> {
 }
 
 #[cfg(windows)]
-fn download_and_install(release: &Release) -> Result<(), String> {
+fn prepare_download(release: &Release) -> Result<PathBuf, String> {
     use std::io::Write;
 
     let name = std::path::Path::new(&release.asset)
@@ -122,6 +137,14 @@ fn download_and_install(release: &Release) -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create update folder: {e}"))?;
     let partial = dir.join(format!("{name}.part"));
     let target = dir.join(name);
+    if let Ok(meta) = std::fs::metadata(&target)
+        && (release.size == 0 || meta.len() == release.size)
+    {
+        if let Ok(mut prepared) = PREPARED.lock() {
+            *prepared = Some((release.version.clone(), target.clone()));
+        }
+        return Ok(target);
+    }
 
     let mut response = agent(Duration::from_secs(600))
         .get(&release.url)
@@ -147,16 +170,28 @@ fn download_and_install(release: &Release) -> Result<(), String> {
         ));
     }
     std::fs::rename(&partial, &target).map_err(|e| format!("Could not finish installer: {e}"))?;
-    std::process::Command::new(&target)
-        .arg("--silent")
-        .spawn()
-        .map_err(|e| format!("Could not start installer: {e}"))?;
-    Ok(())
+    if let Ok(mut prepared) = PREPARED.lock() {
+        *prepared = Some((release.version.clone(), target.clone()));
+    }
+    Ok(target)
 }
 
 #[cfg(not(windows))]
-fn download_and_install(_release: &Release) -> Result<(), String> {
+fn prepare_download(_release: &Release) -> Result<PathBuf, String> {
     Err("Automatic setup install is only supported on Windows.".to_owned())
+}
+
+fn spawn_setup(path: &PathBuf) -> Result<(), String> {
+    std::process::Command::new(path)
+        .arg("--silent")
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Could not start installer: {e}"))
+}
+
+fn download_and_install(release: &Release) -> Result<(), String> {
+    let prepared = prepare_download(release)?;
+    spawn_setup(&prepared)
 }
 
 fn button(label: String, key: &'static str, primary: bool, action: UpdateButton) -> ToastButton<DesktopToastAction> {
@@ -169,22 +204,207 @@ fn button(label: String, key: &'static str, primary: bool, action: UpdateButton)
     .with_key(key)
 }
 
-/// Called from the `Updater` plugin service (which only has `&App`): the UI tick runs the
-/// request with `&mut App` so the existing toast controls stay unchanged.
-pub(crate) fn request_check() {
-    CHECK_REQUESTED.store(true, Ordering::Release);
-}
-
-pub(crate) fn request_install() {
-    INSTALL_REQUESTED.store(true, Ordering::Release);
-}
-
-pub(crate) fn poll(s: &mut App) {
-    if INSTALL_REQUESTED.swap(false, Ordering::AcqRel) {
-        install(s);
+fn available_entry(release: &Release, quit_mode: bool) -> Entry {
+    let install = button(
+        msg("action.download", "Download Censor"),
+        "toast-update-download",
+        true,
+        UpdateButton::Download,
+    );
+    let later = button(
+        msg("dialog.later", "Later"),
+        "toast-update-later",
+        false,
+        UpdateButton::Later,
+    );
+    let description = if quit_mode {
+        msg(
+            "toast.quitReady.description",
+            "Censor {{version}} is downloaded and will be installed when you quit Censor.",
+        )
+        .replace("{{version}}", &release.version)
+    } else {
+        msg(
+            "dialog.available.message",
+            "Censor {{version}} is available to download.",
+        )
+        .replace("{{version}}", &release.version)
+    };
+    Entry {
+        buttons: vec![install, later],
+        ..Entry::new(
+            msg("dialog.available.title", "Update Available"),
+            Some(description),
+            true,
+        )
     }
-    if CHECK_REQUESTED.swap(false, Ordering::AcqRel) {
-        check(s);
+}
+
+/// Version of the newer release found by the last check, for the titlebar pill's attention cue.
+pub(crate) fn pending_version() -> Option<String> {
+    PENDING.lock().ok().and_then(|g| g.as_ref().map(|r| r.version.clone()))
+}
+
+/// The state the `Updater` plugin service reports to the titlebar pill, app menu and Settings.
+pub(crate) fn state() -> UpdaterState {
+    match PENDING.lock().ok().and_then(|g| g.clone()) {
+        Some(release) => UpdaterState {
+            phase: UpdaterPhase::DownloadRequired,
+            version: Some(release.version),
+            ..Default::default()
+        },
+        None => UpdaterState {
+            phase: UpdaterPhase::UpToDate,
+            version: Some(opencode_feature_updater::build_version().to_owned()),
+            ..Default::default()
+        },
+    }
+}
+
+/// `plugin.updater / autoCheck` pref, driven by `updater::sync_auto_check_pref`.
+pub(crate) fn set_auto_check(enabled: bool) {
+    AUTO_ENABLED.store(enabled, Ordering::Release);
+    if enabled {
+        LAST_AUTO_CHECK_MS.store(0, Ordering::Release);
+    }
+}
+
+/// `plugin.updater / installOnQuit` pref, driven by `updater::sync_install_on_quit_pref`.
+pub(crate) fn set_install_on_quit(enabled: bool) {
+    INSTALL_ON_QUIT.store(enabled, Ordering::Release);
+    if enabled {
+        let release = PENDING.lock().ok().and_then(|mut g| g.clone());
+        if let Some(release) = release {
+            crate::plugin_host::tasks::run_health_async(async move {
+                let _ = prepare_download(&release);
+            });
+        }
+    }
+}
+
+fn prepare_if_quit_enabled(release: &Release) {
+    if INSTALL_ON_QUIT.load(Ordering::Acquire) {
+        let release = release.clone();
+        crate::plugin_host::tasks::run_health_async(async move {
+            let _ = prepare_download(&release);
+        });
+    }
+}
+
+/// Called from the `Updater` plugin service (`Updater.CheckAsync()`): resolves with the real
+/// result so the plugin's own Checking / Update Available / Up to date / Error toasts are accurate.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn check_async(_s: &App, done: TypedCompleter<UpdaterState>) {
+    crate::plugin_host::tasks::run_health_async(async move {
+        let state = match fetch_latest() {
+            Err(error) => UpdaterState {
+                phase: UpdaterPhase::Error,
+                error: Some(error),
+                ..Default::default()
+            },
+            Ok(release) => {
+                let current = opencode_feature_updater::build_version().to_owned();
+                if !is_newer(&release.version, &current) {
+                    UpdaterState {
+                        phase: UpdaterPhase::UpToDate,
+                        version: Some(current),
+                        ..Default::default()
+                    }
+                } else {
+                    let version = release.version.clone();
+                    if let Ok(mut pending) = PENDING.lock() {
+                        *pending = Some(release.clone());
+                    }
+                    prepare_if_quit_enabled(&release);
+                    UpdaterState {
+                        phase: UpdaterPhase::DownloadRequired,
+                        version: Some(version),
+                        ..Default::default()
+                    }
+                }
+            }
+        };
+        done.resolve(state);
+    });
+}
+
+/// Called from `Updater.InstallAsync()`: downloads the newest release setup and launches it
+/// silently, even after a restart (no in-memory pending release required).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn install_async(_s: &App, done: TypedCompleter<Option<String>>) {
+    crate::plugin_host::tasks::run_health_async(async move {
+        let result = (|| -> Result<(), String> {
+            let release = match PENDING.lock().ok().and_then(|mut g| g.take()) {
+                Some(release) => release,
+                None => fetch_latest()?,
+            };
+            if !is_newer(&release.version, opencode_feature_updater::build_version()) {
+                return Err(format!("Censor {} is already up to date", release.version));
+            }
+            download_and_install(&release)
+        })();
+        done.resolve(result.err());
+    });
+}
+
+/// UI tick: runs the silent 10-minute auto-check (manual checks/installs complete their own
+/// async work and deliver their result toasts).
+pub(crate) fn poll(s: &mut App) {
+    auto_check(s);
+}
+
+/// Silent check on start and every 10 minutes while Censor runs (Settings › Updates'
+/// "Check for updates automatically").
+fn auto_check(s: &mut App) {
+    if !AUTO_ENABLED.load(Ordering::Acquire)
+        || BUSY.load(Ordering::Acquire)
+        || AUTO_BUSY.swap(true, Ordering::AcqRel)
+    {
+        return;
+    }
+    let now = now_ms();
+    let last = LAST_AUTO_CHECK_MS.load(Ordering::Acquire);
+    if last != 0 && now.saturating_sub(last) < AUTO_CHECK_INTERVAL_MS {
+        AUTO_BUSY.store(false, Ordering::Release);
+        return;
+    }
+    LAST_AUTO_CHECK_MS.store(now, Ordering::Release);
+    let deliver = s.deliverer();
+    crate::plugin_host::tasks::run_health_async(async move {
+        let result = (|| -> Result<Option<(Release, bool)>, String> {
+            let release = fetch_latest()?;
+            if !is_newer(&release.version, opencode_feature_updater::build_version()) {
+                return Ok(None);
+            }
+            let install_on_quit = INSTALL_ON_QUIT.load(Ordering::Acquire);
+            let prepared = install_on_quit && prepare_download(&release).is_ok();
+            Ok(Some((release, prepared)))
+        })();
+        deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
+            AUTO_BUSY.store(false, Ordering::Release);
+            if let Ok(Some((release, prepared))) = result {
+                if let Ok(mut pending) = PENDING.lock() {
+                    *pending = Some(release.clone());
+                }
+                status_toast::show(app, available_entry(&release, prepared), None);
+                tx.animated();
+            }
+        }));
+    });
+}
+
+/// Called from the window's close hook for "Install updates on quit": launches the setup that
+/// auto-check (or the last check) already downloaded.
+pub(crate) fn on_quit() {
+    if !INSTALL_ON_QUIT.load(Ordering::Acquire) {
+        return;
+    }
+    let prepared = PREPARED.lock().ok().and_then(|g| g.clone());
+    if let Some((_version, path)) = prepared
+        && path.is_file()
+        && let Err(err) = spawn_setup(&path)
+    {
+        eprintln!("github-update: could not start setup on quit: {err}");
     }
 }
 
@@ -247,36 +467,11 @@ pub(crate) fn check(s: &mut App) {
                             Some(status_toast::DURATION),
                         )
                     } else {
-                        let install = button(
-                            msg("action.download", "Download Censor"),
-                            "toast-update-download",
-                            true,
-                            UpdateButton::Download,
-                        );
-                        let later = button(
-                            msg("dialog.later", "Later"),
-                            "toast-update-later",
-                            false,
-                            UpdateButton::Later,
-                        );
                         if let Ok(mut pending) = PENDING.lock() {
                             *pending = Some(release.clone());
                         }
-                        (
-                            Entry {
-                                buttons: vec![install, later],
-                                ..Entry::new(
-                                    msg("dialog.available.title", "Update Available"),
-                                    Some(msg(
-                                        "dialog.available.message",
-                                        "Censor {{version}} is available to download.",
-                                    )
-                                    .replace("{{version}}", &release.version)),
-                                    true,
-                                )
-                            },
-                            None,
-                        )
+                        prepare_if_quit_enabled(&release);
+                        (available_entry(&release, false), None)
                     }
                 }
             };
@@ -289,28 +484,44 @@ pub(crate) fn check(s: &mut App) {
 }
 
 /// Downloads the release installer and launches it silently, replacing this older desktop.
-pub(crate) fn install(s: &mut App) {
-    let Some(release) = PENDING.lock().ok().and_then(|mut g| g.take()) else {
-        return;
-    };
+/// Uses the pending result of the last check, or fetches the latest release when none is held.
+pub(crate) fn install_with_toast(s: &mut App) {
+    let release = PENDING.lock().ok().and_then(|mut g| g.take());
     if BUSY.swap(true, Ordering::AcqRel) {
+        if let Some(release) = release
+            && let Ok(mut pending) = PENDING.lock()
+        {
+            *pending = Some(release);
+        }
         return;
     }
+    let title = match &release {
+        Some(release) => format!("Downloading Censor {}…", release.version),
+        None => msg("toast.checking", "Checking for updates…"),
+    };
+    let description = release.as_ref().map(|release| {
+        msg("toast.staging.description", "Censor {{version}}").replace("{{version}}", &release.version)
+    });
     let toast = status_toast::show(
         s,
         Entry {
             loading: true,
-            ..Entry::new(
-                format!("Downloading Censor {}…", release.version),
-                Some(msg("toast.staging.description", "Censor {{version}}").replace("{{version}}", &release.version)),
-                true,
-            )
+            ..Entry::new(title, description, true)
         },
         None,
     );
     let deliver = s.deliverer();
     crate::plugin_host::tasks::run_health_async(async move {
-        let result = download_and_install(&release);
+        let result = (|| -> Result<(), String> {
+            let release = match release {
+                Some(release) => release,
+                None => fetch_latest()?,
+            };
+            if !is_newer(&release.version, opencode_feature_updater::build_version()) {
+                return Err(format!("Censor {} is already up to date", release.version));
+            }
+            download_and_install(&release)
+        })();
         deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
             BUSY.store(false, Ordering::Release);
             match result {
@@ -319,7 +530,16 @@ pub(crate) fn install(s: &mut App) {
                     std::process::exit(0);
                 }
                 Err(err) => {
-                    let entry = Entry::new(msg("dialog.checkFailed.title", "Update Error"), Some(err), true);
+                    let retry = button(
+                        msg("toast.retry", "Retry"),
+                        "toast-update-retry",
+                        true,
+                        UpdateButton::Retry,
+                    );
+                    let entry = Entry {
+                        buttons: vec![retry],
+                        ..Entry::new(msg("dialog.checkFailed.title", "Update Error"), Some(err), true)
+                    };
                     if !status_toast::update_id(app, toast, entry.clone(), None) {
                         status_toast::show(app, entry, None);
                     }
@@ -328,4 +548,8 @@ pub(crate) fn install(s: &mut App) {
             }
         }));
     });
+}
+
+pub(crate) fn install(s: &mut App) {
+    install_with_toast(s);
 }

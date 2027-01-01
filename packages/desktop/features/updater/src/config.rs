@@ -276,7 +276,8 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
     cfg.bundle_id = bundle_id_for_os();
     cfg.initial_delay = initial_delay();
     cfg.check_interval = DEFAULT_CHECK_INTERVAL;
-    cfg.auto_check = crate::auto_check_enabled();
+    // Censor's own GitHub Releases updater owns checks and prefs; keep the legacy feed idle.
+    cfg.auto_check = false;
     cfg.auto_install_on_ready = env("OPENCODE_RUNE_AUTO_INSTALL_ON_READY").as_deref() == Some("1");
     cfg.install_on_quit = crate::install_on_quit_enabled();
     cfg.updates_dir = crate::updates_dir();

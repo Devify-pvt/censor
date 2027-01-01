@@ -195,14 +195,7 @@ pub(crate) fn pressed(s: &mut App, id: u64, button: UpdateButton, tx: &mut Tx) {
 
 /// Restarts into the ready update or opens its download; a failure says why in a toast.
 pub(crate) fn install(s: &mut App) {
-    let deliver = s.deliverer();
-    opencode_feature_updater::install_with(s, move |err| {
-        let Some(err) = err else { return };
-        deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
-            tx.instant();
-            status_toast::fail(app, msg("common.requestFailed", "Request failed"), err);
-        }));
-    });
+    crate::updater::install_with_github(s);
 }
 
 /// The pill's words while the check runs on behind it: `Updating 67%`, `Preparing…` or

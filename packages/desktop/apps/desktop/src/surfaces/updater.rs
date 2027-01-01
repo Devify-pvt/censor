@@ -7,7 +7,7 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use opencode_feature_updater::{
-    BuildInfo, DiagnosticSnapshot, Polled, StateView, Updater, UpdaterConfig, UpdaterHost,
+    BuildInfo, DiagnosticSnapshot, Polled, Updater, UpdaterConfig, UpdaterHost,
     arm_relaunch_on_quit, diagnostic_snapshot, finish_quit, handoff_quit, installs_on_quit, poll,
     poll_owed, read_store_diagnostic_with, shared_enabled, supports_install_on_quit,
 };
@@ -27,7 +27,7 @@ use opencode_kernel::{Feature, KernelBuilder};
 #[cfg(not(target_arch = "wasm32"))]
 use opencode_plugin_runtime::bindings::{EncodeData, TypedCompleter};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_plugin_spec::{UpdaterPhase, UpdaterStage, UpdaterState};
+use opencode_plugin_spec::{UpdaterPhase, UpdaterState};
 use rune::Tx;
 #[cfg(not(target_arch = "wasm32"))]
 use rune_psychoscript::Data;
@@ -90,26 +90,11 @@ pub(crate) fn msg(key: &str, fallback: &str) -> String {
     crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn state_from_view(view: StateView) -> UpdaterState {
-    UpdaterState {
-        phase: UpdaterPhase::parse(view.phase).unwrap_or(UpdaterPhase::Error),
-        version: view.version,
-        progress: view.progress,
-        notes: None,
-        error: view.error,
-        stage: view.stage.and_then(|stage| UpdaterStage::parse(stage.as_str())),
-        bytes_downloaded: view.bytes_downloaded.and_then(|b| i64::try_from(b).ok()),
-        total_bytes: view.total_bytes.and_then(|b| i64::try_from(b).ok()),
-        staging_version: view.staging_version,
-        supports_install_on_quit: view.supports_install_on_quit,
-    }
-}
-
 /// Where the updater stands, as a typed contract `UpdaterState` (`None` when unavailable).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn state_record(s: &App) -> Option<UpdaterState> {
-    opencode_feature_updater::state_view(s).map(state_from_view)
+    let _ = s;
+    Some(super::github_update::state())
 }
 
 /// Where the updater stands, as the `UpdaterState` plugin record (`Data::Nil` when unavailable).
@@ -122,34 +107,25 @@ pub fn state_data(s: &App) -> Data {
 /// Check for updates controls; the result is reported through the updater's own toast.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn check_async(s: &App, done: TypedCompleter<UpdaterState>) {
-    let _ = s;
-    super::github_update::request_check();
-    // The native toast owns the result; an idle record keeps the plugin from showing a second one.
-    done.resolve(UpdaterState::default());
+    super::github_update::check_async(s, done);
 }
 
 /// `Updater:InstallAsync()`: downloads and silently installs the newest GitHub release setup.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn install_async(s: &App, done: TypedCompleter<Option<String>>) {
-    let _ = s;
-    super::github_update::request_install();
-    done.resolve(None);
+    super::github_update::install_async(s, done);
+}
+
+/// Manual install from the native settings fallback or progress toast: download and silently
+/// install the newest GitHub release, reporting a failure in a toast.
+pub(crate) fn install_with_github(s: &mut App) {
+    super::github_update::install_with_toast(s);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
 fn sanitize_version(raw: &str) -> String {
     raw.trim().chars().filter(|c| !c.is_control()).take(64).collect()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-struct DialogGuard;
-
-#[cfg(not(target_arch = "wasm32"))]
-impl Drop for DialogGuard {
-    fn drop(&mut self) {
-        CHECK_DIALOG_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-    }
 }
 
 /// Checks for updates because someone asked (the app menu on non-beta channels, ≡ › Help, the
@@ -168,9 +144,6 @@ pub fn check_with_dialog(s: &mut App) {
     #[cfg(target_arch = "wasm32")]
     let _ = s;
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-static CHECK_DIALOG_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(not(target_arch = "wasm32"))]
 static PENDING_DIALOG_INSTALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -221,7 +194,7 @@ pub(crate) fn sync_auto_check_pref() {
     let enabled = crate::plugin_host::stores::text("updater", "plugin.updater", "autoCheck")
         .and_then(|raw| parse_bool_pref(&raw))
         .unwrap_or(true);
-    opencode_feature_updater::set_auto_check(enabled);
+    super::github_update::set_auto_check(enabled);
 }
 
 /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}` or bool, default `false`) into
@@ -244,7 +217,7 @@ pub(crate) fn sync_install_on_quit_pref() {
     let enabled = crate::plugin_host::stores::text("updater", "plugin.updater", "installOnQuit")
         .and_then(|raw| parse_bool_pref(&raw))
         .unwrap_or(false);
-    opencode_feature_updater::set_install_on_quit(enabled);
+    super::github_update::set_install_on_quit(enabled);
 }
 
 /// Starts the update service after the first frame when this build updates itself.
@@ -418,12 +391,7 @@ pub(crate) fn run_menu(s: &mut App) {
 pub(crate) fn pending_version_untracked(s: &App) -> Option<String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        s.kernel.slots.untracked(&UPDATER).service().and_then(|svc| match &svc.borrow().snapshot().state {
-            opencode_feature_updater::machine::View::Ready(v)
-            | opencode_feature_updater::machine::View::DownloadRequired(v)
-            | opencode_feature_updater::machine::View::Installing(v) => Some(v.clone()),
-            _ => None,
-        })
+        super::github_update::pending_version()
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -638,23 +606,8 @@ impl Feature<App> for UpdaterFeature {
         builder.schedule(crate::tick::stage::INGEST_LOCAL, "updater.poll", |s, _, tx| {
             sync_auto_check_pref();
             sync_install_on_quit_pref();
-            if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !opencode_feature_updater::is_suppressed() {
-                let lang = opencode_i18n::locale().id();
-                let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
-                    .unwrap_or_else(|| opencode_i18n::t!("plugin.updater.dialog.checkFailed.title"))
-                    .to_owned();
-                opencode_feature_updater::install_with(s, move |err| {
-                    if let Some(err) = err {
-                        eprintln!("updater: menu dialog install failed: {err}");
-                        if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire).is_ok() {
-                            let guard = DialogGuard;
-                            std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                                let _guard = guard;
-                                opencode_feature_updater::dialog::alert(opencode_feature_updater::dialog::Kind::Error, &err_title, &err);
-                            }).ok();
-                        }
-                    }
-                });
+            if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) {
+                super::github_update::install_with_toast(s);
             }
             let polled = poll(s, tx);
             if polled != Polled::Unchanged {
@@ -675,14 +628,19 @@ impl Feature<App> for UpdaterFeature {
             }
             polled != Polled::Unchanged
         });
-        builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.poll_owed", |s, _, _| {
+        builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.poll_owed", |s, _, tx| {
             poll_owed(s);
+            let before = super::github_update::pending_version();
             super::github_update::poll(s);
+            if before != super::github_update::pending_version() {
+                crate::plugin_host::notify_updater_state_changed(s, tx);
+            }
             false
         });
         builder.add_close("updater.closing", |s| {
             progress::closing(s);
             sync_install_on_quit_pref();
+            super::github_update::on_quit();
             s.kernel.slots.get_mut(&UPDATER).closing();
         });
     }

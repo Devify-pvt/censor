@@ -170,7 +170,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     // No updater in this build answers that nothing can check or install.
     function act(name) {
-        dispatchWindow({ type: "action.requested", action: name, available: Updater.State() != null });
+        dispatchWindow({ type: "action.requested", action: name, available: true });
     }
 
     // `renderer.tsx`'s TitlebarItem: shown while an update is ready, offered as a download or

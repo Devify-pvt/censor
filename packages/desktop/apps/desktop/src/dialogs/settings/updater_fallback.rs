@@ -107,44 +107,21 @@ fn install_on_quit_enabled() -> bool {
         .unwrap_or(false)
 }
 
-/// Why updates are off: the isolated-run text when the updater said so (`ISOLATED`), else the
-/// package-manager text `action.ts` shows.
-fn disabled_description(error: Option<&str>) -> String {
-    #[cfg(not(target_arch = "wasm32"))]
-    if error == Some(opencode_feature_updater::ISOLATED) {
-        return msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).");
-    }
-    let _ = error;
-    msg("check.unavailable", "This build is updated outside Censor, for example by your package manager.")
-}
-
-fn updater_error(app: &App) -> Option<String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        opencode_feature_updater::state_view(app).and_then(|v| v.error)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = app;
-        None
-    }
-}
-
 fn view(app: &App, p: &Pal) -> El {
     let phase = updater_phase(app);
     let (label_key, label_fallback, desc_key, desc_fallback, run) = match phase {
-        None => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", None),
+        None => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),
         Some("checking") => ("action.checking", "Checking…", "check.description", "Manually check for updates and install if available", None),
         Some("downloading") => ("action.downloading", "Downloading…", "check.description", "Manually check for updates and install if available", None),
         Some("ready") => ("action.installRestart", "Install and restart", "check.description", "Manually check for updates and install if available", Some("install")),
         Some("download-required") => ("action.download", "Download Censor", "check.description", "Manually check for updates and install if available", Some("install")),
         Some("installing") => ("action.installing", "Installing…", "check.description", "Manually check for updates and install if available", None),
         Some("disabled") => (
-            "action.unavailable",
-            "Updates unavailable",
-            "check.unavailable",
-            "This build is updated outside Censor, for example by your package manager.",
-            None,
+            "action.checkNow",
+            "Check now",
+            "check.description",
+            "Manually check for updates and install if available",
+            Some("check"),
         ),
         Some(_) => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),
     };
@@ -154,10 +131,9 @@ fn view(app: &App, p: &Pal) -> El {
     let check_title = msg("check.title", "Check for updates");
     // While a download or staging step runs, the row shows version/bytes beside the button's loader.
     let summary = crate::updater::progress_summary(app);
-    let (check_desc, tabular_desc) = match (summary, phase) {
-        (_, Some("disabled")) => (disabled_description(updater_error(app).as_deref()), false),
-        (Some(line), _) => (line, true),
-        (None, _) => (msg(desc_key, desc_fallback), false),
+    let (check_desc, tabular_desc) = match summary {
+        Some(line) => (line, true),
+        None => (msg(desc_key, desc_fallback), false),
     };
     let btn_label = msg(label_key, label_fallback);
     let busy = matches!(phase, Some("checking" | "downloading" | "installing"));
@@ -195,8 +171,8 @@ fn view(app: &App, p: &Pal) -> El {
     let mut rows = vec![crate::settings::pages::revealed(p, lit_notes, 20.0, notes_row)];
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let pref_disabled = phase.is_none() || phase == Some("disabled");
-        let auto_on = !pref_disabled && auto_check_enabled();
+        let pref_disabled = false;
+        let auto_on = auto_check_enabled();
         let auto_title = msg("autoCheck.title", "Check for updates automatically");
         let auto_desc = msg(
             "autoCheck.description",
@@ -224,7 +200,7 @@ fn view(app: &App, p: &Pal) -> El {
         rows.push(crate::settings::pages::revealed(p, lit_auto, 20.0, auto_row));
 
         if cfg!(any(target_os = "macos", windows)) || opencode_feature_updater::supports_install_on_quit(app) {
-            let quit_disabled = pref_disabled || phase == Some("download-required");
+            let quit_disabled = false;
             let quit_on = !quit_disabled && install_on_quit_enabled();
             let quit_title = msg("installOnQuit.title", "Install updates on quit");
             let quit_desc = msg(
@@ -266,16 +242,7 @@ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
         // The host's own check, with its progress toast, as the app menu's.
         "check" => crate::updater::check_with_dialog(s),
         #[cfg(not(target_arch = "wasm32"))]
-        "install" => {
-            let deliver = s.deliverer();
-            opencode_feature_updater::install_with(s, move |err| {
-                let Some(err) = err else { return };
-                deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
-                    tx.instant();
-                    crate::status_toast::fail(app, msg("common.requestFailed", "Request failed"), err);
-                }));
-            });
-        }
+        "install" => crate::updater::install_with_github(s),
         _ => {}
     }
     tx.animated();
