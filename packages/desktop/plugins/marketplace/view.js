@@ -11,7 +11,7 @@ const LOCAL_ICONS = require("./plugin_icons");
 const CARD_DESCRIPTION_LIMIT = 104;
 function clampDescription(value) {
     const text = String(value || "").replace(/\s+/g, " ").trim();
-    return text.length > CARD_DESCRIPTION_LIMIT ? text.slice(0, CARD_DESCRIPTION_LIMIT - 1).trimEnd() + "…" : text;
+    return text.length > CARD_DESCRIPTION_LIMIT ? text.slice(0, CARD_DESCRIPTION_LIMIT - 1).trimEnd() + "â€¦" : text;
 }
 
 const publisherLabel = (name) => {
@@ -81,10 +81,10 @@ view.render = (env) => {
     const s = env.state;
     const installedTab = { id: "installed", label: env.I18n.T("tab.installed") };
     if (s.installed.status === "ready") installedTab.badge = String(s.installed.items.length);
-    const tabs = ui.row({ gap: 4, p: 3, radius: 999, fill: "surface-1", shrink: true, minW: 0 }, [
-        ui.button({ key: "tab-marketplace", text: env.I18n.T("tab.marketplace"), variant: s.tab === "marketplace" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("marketplace") }),
-        ui.button({ key: "tab-installed", text: env.I18n.T("tab.installed"), variant: s.tab === "installed" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("installed") }),
-        ui.button({ key: "tab-publishers", text: env.I18n.T("tab.publishers"), variant: s.tab === "publishers" ? "neutral" : "ghost-muted", size: "small", radius: 999, onPress: () => env.setTab("publishers") }),
+    const tabs = ui.row({ gap: 4, pad: 3, radius: 999, fill: "surface-1", shrink: true, minW: 0 }, [
+        ui.button({ key: "tab-marketplace", text: env.I18n.T("tab.marketplace"), variant: s.tab === "marketplace" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("marketplace") }),
+        ui.button({ key: "tab-installed", text: env.I18n.T("tab.installed"), variant: s.tab === "installed" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("installed") }),
+        ui.button({ key: "tab-publishers", text: env.I18n.T("tab.publishers"), variant: s.tab === "publishers" ? "neutral" : "ghost-muted", size: "small", onPress: () => env.setTab("publishers") }),
     ]);
     const search = ui.box({ grow: 1, shrink: true, minW: 0, radius: 12 }, [
         ui.field({
@@ -213,9 +213,9 @@ function installedRow(env, item, i) {
         );
     }
     const publisher = plugin.publisher || {};
-    const meta = [String(plugin.version || ""), publisherLabel(publisher.name || publisher.id || "")].filter(Boolean).join(" · ");
+    const meta = [String(plugin.version || ""), publisherLabel(publisher.name || publisher.id || "")].filter(Boolean).join(" Â· ");
     const operation = item.operation
-        ? `${env.I18n.T("operation.label")}: ${item.operation.kind}${item.operation.target ? ` → ${item.operation.target}` : ""}`
+        ? `${env.I18n.T("operation.label")}: ${item.operation.kind}${item.operation.target ? ` â†’ ${item.operation.target}` : ""}`
         : null;
     const canRevoke = lifecycle !== "Active" && lifecycle !== "Updating" && lifecycle !== "Uninstalling";
     const permissions = (plugin.permissions || []).map((permission, index) =>
@@ -258,7 +258,6 @@ function marketplace(env) {
             text: env.I18n.T("marketplace.all"),
             variant: s.category === null ? "neutral" : "ghost-muted",
             size: "small",
-            radius: 999,
             onPress: () => env.setCategory(null),
         }),
         ...s.catalog.categories.map((category, i) =>
@@ -267,7 +266,6 @@ function marketplace(env) {
                 text: String(category.name),
                 variant: s.category === category.id ? "neutral" : "ghost-muted",
                 size: "small",
-                radius: 999,
                 onPress: () => env.setCategory(category.id),
             }),
         ),
@@ -450,7 +448,7 @@ function details(env, entry) {
         ui.text(`${env.I18n.T("marketplace.publisher")}: ${String(publisher.name || publisher.id || "")}`, MUTED),
         plugin.latest
             ? ui.text(
-                  `${env.I18n.T("marketplace.requires")}: Censor ${String(plugin.latest.minCensorVersion || "")} · ${(plugin.latest.platforms || []).join(", ")}`,
+                  `${env.I18n.T("marketplace.requires")}: Censor ${String(plugin.latest.minCensorVersion || "")} Â· ${(plugin.latest.platforms || []).join(", ")}`,
                   FAINT,
               )
             : null,
@@ -779,7 +777,7 @@ function githubRepoRow(env, repo, i) {
         repo.updated_at ? String(repo.updated_at).slice(0, 10) : "",
     ]
         .filter(Boolean)
-        .join(" · ");
+        .join(" Â· ");
     return ui.col(
         {
             key: `github-repo-${i}`,
@@ -976,7 +974,7 @@ function githubRepoItems(env, selected) {
                             : null,
                     ]),
                     ui.text(
-                        `${(pull.user && pull.user.login) || ""} · ${(pull.head && pull.head.ref) || ""} → ${(pull.base && pull.base.ref) || ""}`,
+                        `${(pull.user && pull.user.login) || ""} Â· ${(pull.head && pull.head.ref) || ""} â†’ ${(pull.base && pull.base.ref) || ""}`,
                         FAINT,
                     ),
                 ]),
@@ -1071,7 +1069,7 @@ function githubIssueRow(env, selected, issue, i) {
                 typeof issue.comments === "number" ? env.I18n.T("github.issue.comments", { count: String(issue.comments) }) : "",
             ]
                 .filter(Boolean)
-                .join(" · "),
+                .join(" Â· "),
             FAINT,
         ),
         open
@@ -1116,7 +1114,7 @@ function bundledDetails(env, item) {
             [
                 `${env.I18n.T("marketplace.requires")}: Censor ${String(item.contract || "")}`,
                 `${env.I18n.T("marketplace.version")}: ${String(item.version || "")}`,
-            ].join(" · "),
+            ].join(" Â· "),
             FAINT,
         ),
         ui.row({ w: "full", gap: 6, align: "center" }, [
@@ -1172,7 +1170,7 @@ function packageRow(env, entry, i) {
             action,
             busy ? ui.loader({ size: 12 }) : null,
         ]),
-        ui.text([formatSize(pkg.size), String(pkg.keyID || "")].filter(Boolean).join(" · "), FAINT),
+        ui.text([formatSize(pkg.size), String(pkg.keyID || "")].filter(Boolean).join(" Â· "), FAINT),
         entry.compatible ? null : ui.text((entry.reasons || []).join(" "), FAINT),
         error ? ui.text(String(error), { ...FAINT, color: "status-danger" }) : null,
     ]);
