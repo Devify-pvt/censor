@@ -186,6 +186,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
             .grow(1.0)
             .shrink()
             .min_h(0.0)
+            .fill(p.bg_base)
             .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
             .child(bar)
             .child(col().key("settings-sidebar").w_full().px(inset).py(8.0).child(field))
@@ -239,6 +240,9 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
         .grow(1.0)
         .shrink()
         .min_h(0.0)
+        // Matches the sticky content header's `bg_base` so the rail and the page share one
+        // surface in every theme instead of showing a seam against the frame's `bg_deep`.
+        .fill(p.bg_base)
         .on_key_preview(|s: &mut H, ev, tx| pages::shortcuts::preview_key(s, ev, tx))
         // `padding-inline: max(24px, calc((100% - 1056px) / 2 + 24px))`.
         .child(screen(row().w_full().px(24.0).justify_center().child(row().w_full().max_w(1056.0 - 48.0).items_start().child(rail).child(page))))
