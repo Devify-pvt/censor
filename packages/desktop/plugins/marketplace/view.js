@@ -318,7 +318,7 @@ const PLUGIN_ICONS = Object.freeze({
     wsl: "terminal",
 });
 
-function logo(item) {
+function logo(env, item) {
     // The catalog's GitHub CDN icon is hardcoded white; the built-in vector mark
     // resolves its color from the active theme so it stays visible in light and dark.
     if (item.id === "github") {
@@ -326,10 +326,13 @@ function logo(item) {
             ui.icon("github", { size: 22, color: "text-chrome" }),
         ]);
     }
+    const iconId = env.iconIds && env.iconIds[item.id];
     const localIcon = LOCAL_ICONS[item.id];
-    if (localIcon) {
+    if (iconId != null || localIcon) {
         return ui.box({ w: 36, h: 36, center: true, radius: 10, fill: "surface-1" }, [
-            ui.image({ src: localIcon, w: 28, h: 28, fit: "contain" }),
+            iconId != null
+                ? ui.image({ image: iconId, w: 28, h: 28, fit: "contain" })
+                : ui.image({ src: localIcon, w: 28, h: 28, fit: "contain" }),
         ]);
     }
     const src = typeof item.icon === "string" && /^https?:\/\//.test(item.icon)
@@ -412,7 +415,7 @@ function catalogRow(env, item, i) {
             onPress: () => env.loadDetails(item.id),
         },
         [
-            logo(item),
+            logo(env, item),
             ui.col({ w: "full", gap: 2, grow: 1, shrink: true, minW: 0 }, [
                 ui.row({ gap: 8, align: "center", shrink: true, minW: 0 }, [
                     ui.text(String(item.name), TITLE),

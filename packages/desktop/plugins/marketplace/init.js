@@ -5,6 +5,7 @@
 const plugin = require("@opencode/plugin");
 // Real plugins bundled with this Censor Desktop build, from their plugin.toml manifests.
 const BUNDLED = require("./catalog.js");
+const CATALOG_SNAPSHOT = require("./catalog_snapshot");
 const DEVIFY_LOGO = require("./devify_logo");
 
 const DEVIFY_PUBLISHER = {
@@ -49,9 +50,15 @@ module.exports = plugin.defineWindow((ctx) => {
     const Menu = ctx.GetService("Menu");
     const Plugins = ctx.GetService("Plugins");
     const Images = ctx.GetService("Images");
-    // Start decoding the bundled Devify emblem as soon as the plugin loads so the Publishers
-    // tab paints it instantly instead of waiting for a data-URI decode after the tab opens.
-    const devifyImage = Images && Images.Load ? Images.Load(DEVIFY_LOGO, { maxSize: 96 }) : null;
+    // Start decoding the bundled Devify emblem and every Marketplace icon as soon as the plugin
+    // loads, so the Plugins page paints its logos instantly instead of waiting for decode.
+    const loadImage = Images && Images.Load ? (src) => Images.Load(src, { maxSize: 96 }) : () => null;
+    const devifyImage = loadImage(DEVIFY_LOGO);
+    const LOCAL_ICONS = require("./plugin_icons");
+    const iconIds = {};
+    for (const id of Object.keys(LOCAL_ICONS)) {
+        iconIds[id] = loadImage(LOCAL_ICONS[id]);
+    }
 
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor("");
@@ -71,7 +78,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let githubReposGeneration = 0;
     let githubRepoResourceGeneration = 0;
     let githubOauthGeneration = 0;
-    let rawCatalog = null;
+    let rawCatalog = CATALOG_SNAPSHOT;
     let githubTokenValue = null;
 
     const accountStore = Store && Store.Value ? Store.Value(ACCOUNT_STORE_KEY, null) : null;
@@ -85,7 +92,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const state = {
         tab: "marketplace", // "marketplace" | "installed" | "publishers"
         installed: { status: "idle", items: [], error: null },
-        catalog: { status: "idle", items: [], categories: [], error: null },
+        catalog: (() => {
+            const merged = mergeCatalogs(CATALOG_SNAPSHOT, BUNDLED);
+            return { status: "ready", items: merged.entries, categories: merged.categories, error: null };
+        })(),
         packages: { status: "idle", items: [], error: null },
         publishers: { status: "ready", items: [DEVIFY_PUBLISHER], error: null },
         account: initialAccount,
@@ -777,20 +787,15 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function refreshCatalog() {
         const gen = ++catalogGeneration;
-        if (rawCatalog) {
-            const filtered = filterCatalog(rawCatalog);
-            state.catalog.items = filtered.items;
-            state.catalog.categories = filtered.categories;
-            state.catalog.status = "ready";
-            state.catalog.error = null;
-            fire();
-            return;
-        }
-        state.catalog.status = "loading";
+        // Paint the bundled catalog snapshot immediately — no spinner, no network wait.
+        const cached = rawCatalog || CATALOG_SNAPSHOT;
+        const filtered = filterCatalog(cached);
+        state.catalog.items = filtered.items;
+        state.catalog.categories = filtered.categories;
+        state.catalog.status = "ready";
         state.catalog.error = null;
-        // Show bundled immediately so the dialog is never empty.
-        applyCatalog(mergeCatalogs(null, BUNDLED));
         fire();
+        // Refresh from the live catalog in the background so new plugins appear when published.
         task.spawn(async () => {
             try {
                 const web = await httpJson("GET", CATALOG_URL);
@@ -798,7 +803,6 @@ module.exports = plugin.defineWindow((ctx) => {
                 applyCatalog(mergeCatalogs(web, BUNDLED));
             } catch (error) {
                 if (gen !== catalogGeneration) return;
-                // Keep bundled catalog visible; surface web error only if nothing loaded.
                 if (!state.catalog.items.length) {
                     state.catalog.status = "failed";
                     state.catalog.error = message(error);
@@ -1619,6 +1623,7 @@ module.exports = plugin.defineWindow((ctx) => {
         I18n,
         Theme,
         devifyImage,
+        iconIds,
         state,
         search,
         linkCode,
