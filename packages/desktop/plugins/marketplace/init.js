@@ -167,15 +167,20 @@ module.exports = plugin.defineWindow((ctx) => {
         return res.json;
     }
 
-    function refreshInstalled() {
+    let installedLoaded = false;
+    function refreshInstalled(force) {
+        if (installedLoaded && !force) return;
         const gen = ++generation;
-        state.installed.status = "loading";
-        state.installed.error = null;
-        fire();
+        if (state.installed.status !== "ready") {
+            state.installed.status = "loading";
+            state.installed.error = null;
+            fire();
+        }
         task.spawn(async () => {
             try {
                 const items = await request("GET", "/api/experimental/marketplace/installed");
                 if (gen !== generation) return;
+                installedLoaded = true;
                 state.installed.items = Array.isArray(items) ? items : [];
                 state.installed.status = "ready";
             } catch (error) {
@@ -204,6 +209,7 @@ module.exports = plugin.defineWindow((ctx) => {
                     }
                 }
                 if (gen !== generation) return;
+                installedLoaded = true;
                 state.installed.items = items;
                 state.installed.status = "ready";
                 state.installed.error = null;
@@ -785,21 +791,28 @@ module.exports = plugin.defineWindow((ctx) => {
         fire();
     }
 
+    let lastCatalogKey = "";
+    // Purely local filtering of the bundled catalog snapshot: no network, no repeated reload.
     function refreshCatalog() {
-        const gen = ++catalogGeneration;
-        // Paint the bundled catalog snapshot immediately — no spinner, no network wait.
-        const cached = rawCatalog || CATALOG_SNAPSHOT;
-        const filtered = filterCatalog(cached);
+        const filtered = filterCatalog(rawCatalog || CATALOG_SNAPSHOT);
+        const key = `${state.query}|${state.category}|${filtered.items.length}|${filtered.categories.length}`;
+        if (key === lastCatalogKey && state.catalog.status === "ready") return;
+        lastCatalogKey = key;
         state.catalog.items = filtered.items;
         state.catalog.categories = filtered.categories;
         state.catalog.status = "ready";
         state.catalog.error = null;
         fire();
-        // Refresh from the live catalog in the background so new plugins appear when published.
+    }
+
+    // Explicit retry only (e.g. the Failed state's Try again): the normal path never refetches.
+    function forceRefreshCatalog() {
+        const gen = ++catalogGeneration;
         task.spawn(async () => {
             try {
                 const web = await httpJson("GET", CATALOG_URL);
                 if (gen !== catalogGeneration) return;
+                lastCatalogKey = "";
                 applyCatalog(mergeCatalogs(web, BUNDLED));
             } catch (error) {
                 if (gen !== catalogGeneration) return;
@@ -810,11 +823,6 @@ module.exports = plugin.defineWindow((ctx) => {
                 }
             }
         });
-    }
-
-    function forceRefreshCatalog() {
-        rawCatalog = null;
-        refreshCatalog();
     }
 
     // The Devify publisher card is always present; server trust keys and catalog-derived
@@ -856,17 +864,23 @@ module.exports = plugin.defineWindow((ctx) => {
         return Array.from(byId.values());
     }
 
+    let publishersLoaded = false;
     function refreshPublishers() {
-        state.publishers.status = "loading";
-        state.publishers.error = null;
-        fire();
+        if (publishersLoaded) return;
+        if (state.publishers.status !== "ready") {
+            state.publishers.status = "loading";
+            state.publishers.error = null;
+            fire();
+        }
         task.spawn(async () => {
             try {
                 const items = await request("GET", "/api/experimental/marketplace/publishers");
                 const list = Array.isArray(items) ? items : [];
+                publishersLoaded = true;
                 state.publishers.items = mergePublishers(list);
                 state.publishers.status = "ready";
             } catch (_error) {
+                publishersLoaded = true;
                 state.publishers.items = mergePublishers(catalogPublishers());
                 state.publishers.status = "ready";
                 state.publishers.error = null;
@@ -1063,7 +1077,7 @@ module.exports = plugin.defineWindow((ctx) => {
         } catch (error) {
             state.action = { status: "failed", id, error: message(error) };
         }
-        refreshInstalled();
+        refreshInstalled(true);
     }
 
     function setTab(tab) {
@@ -1088,13 +1102,13 @@ module.exports = plugin.defineWindow((ctx) => {
 
     search.Changed.Connect((text) => {
         state.query = typeof text === "string" ? text : search.Text();
-        fire();
         if (state.tab === "marketplace") refreshCatalog();
+        else fire();
     });
     search.Submitted.Connect((text) => {
         state.query = typeof text === "string" ? text : search.Text();
-        fire();
         if (state.tab === "marketplace") refreshCatalog();
+        else fire();
     });
     githubSearch.Changed.Connect((text) => {
         state.github.repoQuery = text;
