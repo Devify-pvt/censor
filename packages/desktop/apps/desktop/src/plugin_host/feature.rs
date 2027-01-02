@@ -177,6 +177,12 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
         builder.schedule(crate::tick::stage::REACT_SHELL, "plugin_host.pill_attention", |s, _, tx| {
             ui::titlebar_pill::poll(s, tx)
         });
+        // Wake the Marketplace plugin once at startup so its bundled plugin logos finish
+        // decoding off the UI thread before the Plugins page is opened, giving first-frame
+        // logos like the vector marks instead of a phased pop-in.
+        builder.add_setup("plugin_host.marketplace_preload", |s, _| {
+            crate::plugin_host::ensure_plugin_running(s, "marketplace");
+        });
         // The Plugins page is the Marketplace plugin's dialog, so make sure it is awake whenever
         // that route is active, however it was opened (sidebar, command, or restored tab).
         builder.schedule(crate::tick::stage::REACT_SHELL, "plugin_host.plugins_page", |s, _, tx| {
