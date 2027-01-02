@@ -442,6 +442,14 @@ module.exports = plugin.defineWindow((ctx) => {
             fire();
             return;
         }
+        // The website's GitHub link/auth flow gives a link code rather than a personal access
+        // token. Route non-token input through the link-code exchange instead of /user.
+        if (!/^(gh[pousr]_|github_pat_)/i.test(raw)) {
+            setText(linkCode, raw);
+            setText(githubToken, "");
+            exchangeLinkCode();
+            return;
+        }
         githubOauthGeneration++;
         state.github.oauth = { status: "connecting", error: null };
         state.github.error = null;
@@ -1088,9 +1096,26 @@ module.exports = plugin.defineWindow((ctx) => {
         state.github.repoQuery = text;
         fire();
     });
-    linkCode.Changed.Connect(() => fire());
+    // Every editor used in the dialog must invalidate the memoized view on input or paste;
+    // otherwise the field keeps its value internally but the visible box never redraws.
+    for (const editor of [
+        linkCode,
+        githubToken,
+        issueTitle,
+        issueBody,
+        commentBody,
+        workflowRef,
+        prHead,
+        prTitle,
+        prBody,
+    ]) {
+        editor.Changed.Connect(() => fire());
+    }
     linkCode.Submitted.Connect(() => {
         exchangeLinkCode();
+    });
+    githubToken.Submitted.Connect(() => {
+        connectGithubWithToken();
     });
 
     async function exchangeLinkCode() {
@@ -1120,6 +1145,24 @@ module.exports = plugin.defineWindow((ctx) => {
             };
             // Store the exchanged link (including provider token when issued) so Censor can use it.
             if (accountStore && accountStore.Set) accountStore.Set(account);
+            // A GitHub link code yields a providerAccessToken; wire it into the GitHub integration
+            // so the GitHub card connects and its repositories load.
+            const isGithub = String(result.pluginId || "").toLowerCase() === "github"
+                || String(result.pluginName || "").toLowerCase() === "github";
+            if (isGithub && account.providerAccessToken) {
+                githubOauthGeneration++;
+                githubTokenValue = account.providerAccessToken;
+                await secretSet(GITHUB_SECRET_KEYS.token, account.providerAccessToken);
+                if (result.login || result.email) {
+                    const login = String(result.login || String(result.email).split("@")[0]);
+                    state.github.login = login;
+                    await secretSet(GITHUB_SECRET_KEYS.login, login);
+                }
+                state.github.status = "connected";
+                state.github.error = null;
+                state.github.oauth = { status: "idle", error: null };
+                await refreshGithubRepos();
+            }
             if (linkCode.SetText) linkCode.SetText("");
             state.action = { status: "idle", id: null, error: null };
         } catch (error) {

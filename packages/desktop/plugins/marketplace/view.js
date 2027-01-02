@@ -111,7 +111,7 @@ view.render = (env) => {
             tabs,
         ]),
         ui.row({ w: "full", gap: 8, align: "center", shrink: true, minW: 0 }, [search, clear]),
-        ui.col({ key: "plugins-scroll", w: "full", grow: 1, minH: 0, shrink: true, minW: 0, scrollY: true }, [content]),
+        ui.col({ key: "plugins-scroll", w: "full", grow: 1, minH: 0, shrink: true, minW: 0, ...(s.details ? {} : { scrollY: true }) }, [content]),
     ]);
 };
 
@@ -498,7 +498,7 @@ function catalogDetails(env, item) {
             item.linkable ? ui.badge({ text: env.I18n.T("marketplace.integration"), variant: "accent" }) : null,
             linked ? ui.badge({ text: env.I18n.T("marketplace.linked"), variant: "success" }) : null,
         ]),
-        ui.text(String(item.description || item.tagline || ""), BODY),
+        ui.text(String(item.description || item.tagline || ""), { ...BODY, w: "full", wrap: true }),
         ui.text(`${env.I18n.T("marketplace.publisher")}: ${publisherName}`, MUTED),
         item.version
             ? ui.text(`${env.I18n.T("marketplace.version")}: ${String(item.version || "")}`, FAINT)
@@ -631,22 +631,53 @@ function githubDisconnected(env) {
         oauthError ? ui.text(String(oauthError), DANGER) : null,
         connecting
             ? null
-            : ui.col({ w: "full", gap: 6 }, [
-                  ui.text(env.I18n.T("github.token.title"), MUTED),
-                  ui.field({
-                      key: "github-token-field",
-                      editor: env.githubTokenEditor,
-                      placeholder: env.I18n.T("github.token.placeholder"),
-                      secure: true,
-                      onSubmit: () => env.connectGithubWithToken(),
-                  }),
-                  ui.button({
-                      key: "github-token-connect",
-                      text: env.I18n.T("github.token.connect"),
-                      variant: "ghost-muted",
-                      size: "small",
-                      onPress: () => env.connectGithubWithToken(),
-                  }),
+            : ui.col({ w: "full", gap: 10 }, [
+                  ui.col({ w: "full", gap: 6 }, [
+                      ui.text(env.I18n.T("github.link.hint"), MUTED),
+                      ui.row({ key: "github-link-row", w: "full", gap: 8, align: "center" }, [
+                          ui.button({
+                              key: "github-link-open",
+                              text: env.I18n.T("action.link"),
+                              variant: "neutral",
+                              size: "small",
+                              onPress: () => env.openLink({ id: "github" }),
+                          }),
+                          ui.box({ key: "github-link-code-wrap", grow: 1, shrink: true, minW: 0 }, [
+                              ui.field({
+                                  key: "github-link-code",
+                                  editor: env.linkCode,
+                                  placeholder: env.I18n.T("marketplace.link.code"),
+                                  label: env.I18n.T("marketplace.link.code"),
+                                  size: "small",
+                                  w: "full",
+                              }),
+                          ]),
+                          ui.button({
+                              key: "github-link-exchange",
+                              text: env.I18n.T("action.connect"),
+                              variant: "neutral",
+                              size: "small",
+                              onPress: () => env.exchangeLinkCode(),
+                          }),
+                      ]),
+                  ]),
+                  ui.col({ w: "full", gap: 6 }, [
+                      ui.text(env.I18n.T("github.token.title"), MUTED),
+                      ui.field({
+                          key: "github-token-field",
+                          editor: env.githubTokenEditor,
+                          placeholder: env.I18n.T("github.token.placeholder"),
+                          secure: true,
+                          onSubmit: () => env.connectGithubWithToken(),
+                      }),
+                      ui.button({
+                          key: "github-token-connect",
+                          text: env.I18n.T("github.token.connect"),
+                          variant: "ghost-muted",
+                          size: "small",
+                          onPress: () => env.connectGithubWithToken(),
+                      }),
+                  ]),
               ]),
     ]);
 }
