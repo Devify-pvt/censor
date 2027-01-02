@@ -207,9 +207,10 @@ impl crate::Settings {
     }
 
     /// Experimental › Media in the timeline (`general.transcriptMedia`, `opencode#68464`):
-    /// show images, video, and audio a reply names in inline code (off by default).
+    /// show images, video, and audio a reply names in inline code (on by default so all
+    /// media stays visible in every theme and build).
     pub fn transcript_media(&self) -> bool {
-        self.transcript_media.unwrap_or(false)
+        self.transcript_media.unwrap_or(true)
     }
 
     /// Experimental › Model roles (`general.modelRoles`, `opencode#69420`): dedicated Settings ›
