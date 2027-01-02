@@ -72,6 +72,7 @@
   "marketplace.scopes": "Access requested",
   "marketplace.link.hint": "Link this integration on the Censor website, then paste the code here to connect it to Censor.",
   "marketplace.link.code": "Link code",
+  "marketplace.link.required": "Paste a link code first.",
   "action.link": "Open link page",
   "action.connect": "Connect code",
   "marketplace.web": "Website plugins",

@@ -605,6 +605,9 @@ function githubDisconnected(env) {
     const g = env.state.github;
     const connecting = g.oauth.status === "connecting";
     const oauthError = g.oauth.error || g.error;
+    const linkError = env.state.action && env.state.action.id === "link" && env.state.action.status === "failed"
+        ? env.state.action.error
+        : null;
     return ui.col({ ...CARD, key: "github-disconnected", gap: 8 }, [
         ui.text(env.I18n.T("github.connect.title"), TITLE),
         ui.text(env.I18n.T("github.connect.hint"), MUTED),
@@ -635,6 +638,7 @@ function githubDisconnected(env) {
             : ui.col({ w: "full", gap: 10 }, [
                   ui.col({ w: "full", gap: 6 }, [
                       ui.text(env.I18n.T("github.link.hint"), MUTED),
+                      linkError ? ui.text(String(linkError), DANGER) : null,
                       ui.row({ key: "github-link-row", w: "full", gap: 8, align: "center" }, [
                           ui.button({
                               key: "github-link-open",

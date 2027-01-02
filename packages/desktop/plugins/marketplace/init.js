@@ -461,7 +461,7 @@ module.exports = plugin.defineWindow((ctx) => {
         // The website's GitHub link/auth flow gives a link code rather than a personal access
         // token. Route non-token input through the link-code exchange instead of /user.
         if (!/^(gh[pousr]_|github_pat_)/i.test(raw)) {
-            setText(linkCode, raw);
+            setText(linkCode, linkCodeFrom(raw));
             setText(githubToken, "");
             exchangeLinkCode();
             return;
@@ -1136,9 +1136,30 @@ module.exports = plugin.defineWindow((ctx) => {
         connectGithubWithToken();
     });
 
+    // Accept either the raw link code or a full URL copied from the Censor website auth page.
+    function linkCodeFrom(raw) {
+        const text = String(raw || "").trim();
+        if (!text) return "";
+        try {
+            const url = new URL(text);
+            const param = url.searchParams.get("code")
+                || url.searchParams.get("linkCode")
+                || url.searchParams.get("token");
+            if (param) return param.trim();
+            const parts = url.pathname.split("/").filter(Boolean);
+            return parts.length ? parts[parts.length - 1] : text;
+        } catch {
+            return text;
+        }
+    }
+
     async function exchangeLinkCode() {
-        const code = String(linkCode.GetText ? linkCode.GetText() : "").trim();
-        if (!code) return;
+        const code = linkCodeFrom(linkCode.GetText ? linkCode.GetText() : "");
+        if (!code) {
+            state.action = { status: "failed", id: "link", error: I18n.T("marketplace.link.required") };
+            fire();
+            return;
+        }
         state.action = { status: "running", id: "link", error: null };
         fire();
         try {
